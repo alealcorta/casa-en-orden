@@ -88,9 +88,12 @@ nav.bar button[aria-current=page]{color:var(--g);background:var(--gs)}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
 .streak{display:flex;align-items:center;gap:14px}
 .streak .n{font:800 40px/1 Outfit,sans-serif;color:var(--g)}
-.dots{display:flex;gap:6px;margin-top:8px}
-.dots i{width:26px;height:26px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:700;color:var(--mute)}
-.dots i.y{background:var(--g);color:#fff}.dots i.f{background:var(--ys);color:light-dark(#8a6400,#ffd77a)}
+.dots{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:12px}
+.dots button{min-height:56px;border-radius:16px;border:2px solid transparent;background:var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--mute);padding:2px 0;line-height:1.2}
+.dots button b{font:700 16px Outfit,sans-serif}
+.dots button.y{background:var(--g);color:#fff}.dots button.f{background:var(--ys);color:light-dark(#8a6400,#ffd77a)}
+.dots button.fut{background:var(--bg);border-color:var(--line)}
+.dots button.hoy{border-color:var(--g)}
 .sheetbg{position:fixed;inset:0;background:rgb(10 30 27/.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:var(--card);width:100%;max-width:640px;max-height:88vh;overflow-y:auto;border-radius:28px 28px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px -10px rgb(0 0 0/.35)}
 .sheet .sh{display:flex;align-items:center;gap:10px;margin-bottom:6px}
@@ -308,8 +311,8 @@ function vHoy(){
   if(!p.items.length&&!deepPending)h+=`<p class="empty">${ty==='afuera'?'Hoy no estás: la casa te espera tranquila.':'Nada pendiente para hoy. ¡Disfrutá!'}</p>`;
   h+=`<div class="btns"><button class="btn" data-a="mins">Tengo un rato libre</button><button class="btn ghost" data-a="extra">Marcar algo hecho</button></div></section>`;
   h+=`<section class="card"><h2>Paseos de Milo</h2><p style="margin:0">Tarde: <b>1 a 1½ horas</b>, todos los días.${ty==='casa'?'<br>Mediodía: <b>45 minutos</b> (hoy estás en casa).':''}</p></section>`;
-  const n=streak(),days=[...Array(7)].map((_,i)=>addDays(t0,i-6)),has=new Set(S.log.map(e=>e.d));
-  h+=`<section class="card"><div class="streak"><div class="n">${n}</div><div><h2 style="margin:0">${n===1?'día':'días'} cuidando la casa</h2><p class="small mute" style="margin:2px 0 0">Tenés un día libre por semana y los días afuera no cuentan: la racha no se corta por eso.</p></div></div><div class="dots">${days.map(d=>`<i class="${has.has(d)?'y':dayType(d)==='afuera'?'f':''}" title="${shortDate(d)}">${DOWS[dow(d)][0].toUpperCase()}</i>`).join('')}</div></section>`;
+  const n=streak(),days=[...Array(7)].map((_,i)=>addDays(t0,i-3)),has=new Set(S.log.map(e=>e.d));
+  h+=`<section class="card"><div class="streak"><div class="n">${n}</div><div><h2 style="margin:0">${n===1?'día':'días'} cuidando la casa</h2><p class="small mute" style="margin:2px 0 0">Tenés un día libre por semana y los días afuera no cuentan: la racha no se corta por eso.</p></div></div><div class="dots">${days.map(d=>`<button data-a="day" data-d="${d}" class="${has.has(d)?'y':dayType(d)==='afuera'?'f':d>t0?'fut':''} ${d===t0?'hoy':''}" aria-label="Ver ${longDate(d)}">${DOWS[dow(d)]}<b>${parse(d).getDate()}</b></button>`).join('')}</div><p class="small mute" style="margin:8px 0 0">Tocá un día para ver qué se hizo o qué te toca.</p></section>`;
   return h;
 }
 function vMapa(){
@@ -408,6 +411,25 @@ function extraSheet(){
     const b=e.target.closest('[data-done]');if(b){markDone(b.dataset.done,b.dataset.who);el.querySelector('#ql').innerHTML=list();toast('Anotado. El plan se recalculó.')}});
   el.querySelector('#q').addEventListener('input',e=>{q=e.target.value.toLowerCase().trim();el.querySelector('#ql').innerHTML=list()});
 }
+function daySheet(d){
+  const t0=today(),title=longDate(d)[0].toUpperCase()+longDate(d).slice(1),ty=dayType(d);
+  let h=`<button class="dtype ${ty}" data-k="type">${TYPES[ty]} · ${S.cfg.budget[ty]} min ✎</button>`;
+  const row=(t,extra)=>`<div class="task"><div class="tx"><b>${esc(t.name)}${extra||''}</b><span>${t.room==='milo'?'Milo':esc(roomName(t.room))} · ${t.min} min</span></div></div>`;
+  const done=doneOn(d).map(e=>({e,t:S.tasks.find(x=>x.id===e.t)})).filter(x=>x.t);
+  if(d<=t0){
+    h+=`<h3 style="font-size:16px;margin:14px 0 2px">${d===t0?'Hecho hoy':'Lo que se hizo'}</h3>`;
+    h+=done.length?done.map(x=>row(x.t,x.e.who==='ayuda'?`<span class="tag help">${esc(S.cfg.helper||'ayuda')}</span>`:'')).join(''):`<p class="small mute" style="margin:4px 0 0">${d===t0?'Todavía nada.':'Ese día no se marcó nada.'}</p>`;
+    if(S.deep[monday(d)]===d)h+=`<p class="small" style="margin:8px 0 0">✓ Limpieza profunda de ${esc(roomName(deepFor(d).room))}</p>`;
+  }
+  if(d>=t0){
+    const p=planDays(t0,diff(t0,d)+1).pop(),items=p.items.filter(x=>!x.done);
+    h+=`<h3 style="font-size:16px;margin:14px 0 2px">${d===t0?'Lo que falta':'Lo que te toca'}</h3>`;
+    if(p.deep)h+=`<div class="task"><div class="tx"><b>Limpieza profunda: ${esc(roomName(p.deep.room))}</b><span>${S.cfg.deepMin} min</span></div></div>`;
+    h+=items.length?items.map(x=>row(x.t)).join(''):(p.deep?'':`<p class="small mute" style="margin:4px 0 0">${ty==='afuera'?'No estás en casa: nada.':'Nada por ahora.'}</p>`);
+    if(d>t0)h+=`<p class="small mute" style="margin:10px 0 0">Es una previsión: cambia si adelantás cosas o si alguien te ayuda.</p>`;
+  }
+  sheet(title,h,(e,el)=>{if(e.target.closest('[data-k=type]')){el.remove();dtypeSheet(d)}});
+}
 function dtypeSheet(d){
   const body=()=>{const cur=dayType(d),auto=autoType(d);
     return `<div class="seg">${Object.entries(TYPES).map(([k,v])=>`<button data-k="${k}" aria-pressed="${cur===k}">${v}</button>`).join('')}</div><p class="small mute" style="margin:10px 0 0">${TYPE_HELP[cur]} ${S.days[d]?`Lo cambiaste a mano; según la rotación sería "${TYPES[auto]}".`:'Sale de tu rotación de oficina.'}</p>`+(S.days[d]?'<div class="btns"><button class="btn ghost sm" data-k="auto">Volver a la rotación</button></div>':'')};
@@ -449,6 +471,7 @@ document.addEventListener('click',e=>{
   else if(a==='mins')minsSheet();
   else if(a==='extra')extraSheet();
   else if(a==='dtype')dtypeSheet(b.dataset.d);
+  else if(a==='day')daySheet(b.dataset.d);
   else if(a==='rot'){const w=S.cfg.rot.weeks[+b.dataset.w],d=+b.dataset.d,i=w.indexOf(d);i<0?w.push(d):w.splice(i,1);w.sort();save();render()}
   else if(a==='deepday'){S.cfg.deepDay=+b.dataset.d;save();render()}
   else if(a==='tnew')newTaskSheet();
