@@ -354,6 +354,11 @@ function vHoy(){
   if(deepPending)h+=`<div class="task"><button class="chk" aria-pressed="false" aria-label="Marcar hecha la limpieza profunda" data-a="deep">${CHECK}</button><div class="tx"><b>Limpieza profunda: ${esc(roomName(deepAny.room))}</b><span>Cuenta como todas sus tareas</span></div></div>`;
   h+=pend.map(x=>taskRow(x.t,{late:x.late,pinned:x.pinned})).join('')+done.map(x=>taskRow(x.t,{done:true,who:x.who})).join('');
   if(!p.items.length&&!deepPending&&!reopen.length)h+=`<p class="empty">${ty==='afuera'?'Hoy no estás: la casa te espera tranquila.':'Nada pendiente para hoy. ¡Disfrutá!'}</p>`;
+  if(!pend.length&&done.length&&!deepPending&&!reopen.length&&ty!=='afuera'){
+    const inPlan=new Set(p.items.map(x=>x.t.id));
+    const sug=active().filter(t=>!inPlan.has(t.id)&&!(S.snooze&&S.snooze[t.id]>t0)).map(t=>({t,r:ratio(t,S.last[t.id],t0)})).sort((a,b)=>b.r-a.r).slice(0,4);
+    if(sug.length)h+=`<div style="margin-top:14px;padding:14px;border-radius:18px;background:var(--gs)"><b>¡Terminaste lo de hoy! 🎉</b><p class="small mute" style="margin:2px 0 4px">Si te da para algo más, elegí. Esto es lo que más se acerca a tocarle:</p>${sug.map(({t})=>`<div class="task"><div class="tx"><b>${esc(t.name)}</b><span>${t.room==='milo'?'Milo':esc(roomName(effRoom(t)))} · última: ${lastTxt(t)}</span></div><div class="who"><button data-a="pin" data-id="${t.id}" aria-label="Sumar a hoy: ${esc(t.name)}">＋ Hoy</button><button data-a="done" data-id="${t.id}" aria-label="Ya lo hice: ${esc(t.name)}">✓ Hecho</button></div></div>`).join('')}</div>`;
+  }
   h+=`<div class="btns"><button class="btn" data-a="mins">Tengo un rato libre</button><button class="btn ghost" data-a="extra">＋ Sumar u otra cosa que hice</button></div></section>`;
   h+=`<section class="card"><h2>Paseos de Milo</h2><p style="margin:0">Tarde: <b>1 a 1½ horas</b>, todos los días.${ty==='casa'?'<br>Mediodía: <b>45 minutos</b> (hoy estás en casa).':''}</p></section>`;
   const n=streak(),days=[...Array(7)].map((_,i)=>addDays(monday(t0),i)),has=new Set(S.log.map(e=>e.d));
@@ -559,6 +564,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
   if(a==='done'){markDone(id);render();toast('¡Hecho!',()=>undoDone(id))}
   else if(a==='undo'){undoDone(id);render()}
+  else if(a==='pin'){const t0=today();S.pin=S.pin||{};for(const k of Object.keys(S.pin))if(k<t0)delete S.pin[k];S.pin[t0]=[...(S.pin[t0]||[]),id];if(S.snooze)delete S.snooze[id];save();render();toast('Sumada a hoy.')}
   else if(a==='reopen'){doReopen(id,'yo');render();toast('¡Listo para volver!')}
   else if(a==='deep'){const dp=deepFor(today());doDeep(dp,'yo');render();toast('¡Limpieza profunda lista!')}
   else if(a==='room')roomSheet(id);
