@@ -8,7 +8,7 @@ La app es una página HTML (`www/index.html`) empaquetada como APK de Android co
 
 - **Hoy**: las tareas del día, armadas según cuánto podés hacer ese día (oficina, en casa, finde o afuera). No se muestran tiempos: cada tarea es chica, mediana o grande, y las que hace rato no se hacen avisan que pueden llevar más. Lo que no hiciste se pasa solo a otro día con lugar.
 - **Tengo un rato libre**: elegís cuánto tenés ganas de hacer (un ratito, un rato, bastante, mucho) y te arma un combo con lo que más hace falta.
-- **Marcar algo hecho**: si hiciste algo de más, o te ayudaron, lo marcás y el plan se recalcula.
+- **＋ Sumar u otra cosa que hice**: sumás una tarea a la lista de hoy, o anotás algo que hiciste (vos o quien te ayuda) aunque no te tocara, y el plan se recalcula.
 - **Mapa**: el plano del departamento pintado según hace cuánto que no se atiende cada ambiente (verde, amarillo, rojo). Tocando un ambiente podés ponerlo **fuera de servicio** y deja de generar tareas.
 - **Semana**: los próximos 7 días y la **limpieza profunda** de la semana, que rota de ambiente.
 - **Milo**: peinarlo y cepillarle los dientes 3 veces por semana, lavar su cama, juguetes y comedero, y un interruptor de **época de muda**. Los paseos se muestran pero no restan tiempo.
