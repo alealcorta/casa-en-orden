@@ -427,13 +427,21 @@ function roomSheet(id){
     const dests=ROOMS.filter(r=>r.id!==id&&!roomOff(r.id)&&!/^placard|^balcon|palier|pasillo/.test(r.id));
     const obra=mv?`<div class="switch" style="cursor:default;display:block"><b>En obra · mudado a ${esc(roomName(mv))}</b><span>Sus tareas se hacen en ${esc(roomName(mv))} mientras dure.</span><div class="btns"><button class="btn sm" data-s="back">Terminaron los arreglos</button></div></div>`
       :`<div class="switch" style="cursor:default;display:block"><b>En obra / mudado a…</b><span>Si se están haciendo arreglos y se mudaron a otro ambiente, sus tareas pasan allá mientras dure.</span><div class="row" style="margin-top:8px;flex-wrap:nowrap"><select id="mvto" aria-label="Ambiente al que se mudaron">${dests.map(r=>`<option value="${r.id}">${esc(roomName(r.id))}</option>`).join('')}</select><button class="btn ghost sm" data-s="move">Mudar</button></div></div>`;
-    return (mv?'':`<label class="switch"><input type="checkbox" data-s="off" ${off?'checked':''}><div><b>Fuera de servicio</b><span>No se generan tareas acá hasta que lo vuelvas a activar.</span></div></label>`)+obra+
+    const cur=fresh(id);
+    const est=off||!ts.length?'':`<div style="margin:6px 0 10px"><b>¿Cómo está?</b><p class="small mute" style="margin:2px 0 6px">El color se calcula solo, pero si no coincide con la realidad, elegilo vos y el plan se ajusta.</p><div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['ok','Al día','#8fd3b6'],['meh','Le toca','#ffd36b'],['bad','Hace rato','#f29a82']].map(([v,l,c])=>`<button data-s="st" data-v="${v}" aria-pressed="${cur===v}"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c};margin-right:6px"></i>${l}</button>`).join('')}</div></div>`;
+    return est+(mv?'':`<label class="switch"><input type="checkbox" data-s="off" ${off?'checked':''}><div><b>Fuera de servicio</b><span>No se generan tareas acá hasta que lo vuelvas a activar.</span></div></label>`)+obra+
     (ts.length?ts.map(t=>`<div class="task"><div class="tx"><b>${esc(t.name)}</b><span>${freqLabel(t.freq)} · última: ${lastTxt(t)}</span></div>${off?'':whoBtns(t.id)}</div>`).join(''):'<p class="empty">No tiene tareas. Podés agregarle en Ajustes.</p>')+
     `<label class="f" for="rn">Nombre</label><input type="text" id="rn" data-s="name" value="${esc(roomName(id))}">`};
   const el=sheet(roomName(id),body(),(e,el)=>{
     const t=e.target;
     if(e.type==='change'&&t.dataset.s==='off'){S.rooms[id]={...S.rooms[id],off:t.checked};save();el.querySelector('.sb').innerHTML=body()}
     else if(e.type==='change'&&t.dataset.s==='name'){const v=t.value.trim();S.rooms[id]={...S.rooms[id],name:v&&v!==ROOM[id].name?v:undefined};save();el.querySelector('h2').textContent=roomName(id)}
+    else if(e.type==='click'&&t.closest('[data-s=st]')){
+      // Fijar el estado a mano: corre la "última vez" de sus tareas para que el
+      // cálculo automático dé ese color, y desde ahí sigue solo.
+      const v=t.closest('[data-s=st]').dataset.v,t0=today();
+      for(const x of active().filter(x=>effRoom(x)===id)){const g=dueGap(x.freq);S.last[x.id]=v==='ok'?t0:addDays(t0,-(v==='meh'?g:Math.ceil(g*2)))}
+      save();el.querySelector('.sb').innerHTML=body();toast(v==='ok'?'Listo, queda al día.':v==='meh'?'Listo: sus tareas entran en el plan.':'Listo: sus tareas pasan adelante en el plan.')}
     else if(e.type==='click'&&t.closest('[data-s=move]')){const to=el.querySelector('#mvto').value;if(!to)return;S.rooms[id]={...S.rooms[id],moved:to,off:false};save();el.querySelector('.sb').innerHTML=body();toast('Sus tareas pasan a '+roomName(to)+'.')}
     else if(e.type==='click'&&t.closest('[data-s=back]')){const r0={...S.rooms[id]};delete r0.moved;S.rooms[id]=r0;S.reopen={...(S.reopen||{}),[id]:today()};save();el.querySelector('.sb').innerHTML=body();toast('Te dejé una limpieza a fondo en Hoy.')}
     else{const b=t.closest('[data-done]');if(b){markDone(b.dataset.done,b.dataset.who);el.querySelector('.sb').innerHTML=body();toast('Anotado. Lo saco del plan.')}}
