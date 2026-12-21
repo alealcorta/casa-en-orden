@@ -42,6 +42,9 @@ nav.bar button[aria-current=page]{color:var(--g);background:var(--gs)}
 .task{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .task:first-of-type{border-top:0}
 .task .tx{flex:1}
+.more{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:0;background:none;color:var(--mute);font-size:20px;font-weight:800;line-height:1}
+.lnk{border:0;background:none;padding:3px 0;text-align:left;min-height:32px;font-size:14px;cursor:pointer}
+.opt{border-top:1px solid var(--line);padding:12px 0}.opt h3{font-size:16px;margin:0 0 4px}
 .task .tx b{display:block;font-weight:600}
 .task .tx span{font-size:13px;color:var(--mute)}
 .chk{flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--bg);display:grid;place-items:center;padding:0}
@@ -244,7 +247,7 @@ function planDays(from,n){
     const have=new Set(items.map(x=>x.t.id));
     const dp=deepFor(d);let deep=null;
     if(dp&&dp.date===d&&!S.deep[dp.week]&&b>0){deep=dp;used+=DEEP_SIZE}
-    const cands=active().filter(t=>!have.has(t.id)&&diff(last[t.id]||'2000-01-01',d)>=dueGap(t.freq))
+    const cands=active().filter(t=>!have.has(t.id)&&!(S.snooze&&S.snooze[t.id]>d)&&diff(last[t.id]||'2000-01-01',d)>=dueGap(t.freq))
       .sort((a,c)=>ratio(c,last[c.id],d)-ratio(a,last[a.id],d)||sz(a)-sz(c));
     for(const t of cands){if(used+sz(t)<=b){items.push({t,late:ratio(t,last[t.id],d)>=1.5});used+=sz(t);last[t.id]=d}}
     out.push({d,type:dayType(d),b,used,items,deep});
@@ -311,7 +314,7 @@ function render(){
 }
 function taskRow(t,{done=false,who=null,late=false,showRoom=true,d=today()}={}){
   const room=showRoom&&t.room!=='milo'?roomName(t.room)+' · ':'';
-  return `<div class="task ${done?'done':''}"><button class="chk" aria-pressed="${done}" aria-label="${done?'Desmarcar':'Marcar hecha'}: ${esc(t.name)}" data-a="${done?'undo':'done'}" data-id="${t.id}" data-d="${d}">${CHECK}</button><div class="tx"><b>${esc(t.name)}${late?'<span class="tag late">hace rato · puede llevar más</span>':''}${who==='ayuda'?`<span class="tag help">${esc(S.cfg.helper||'ayuda')}</span>`:''}</b><span>${(room||'').replace(/ · $/,'')}${sz(t)===3?(room?' · ':'')+'grande':''}</span></div></div>`;
+  return `<div class="task ${done?'done':''}"><button class="chk" aria-pressed="${done}" aria-label="${done?'Desmarcar':'Marcar hecha'}: ${esc(t.name)}" data-a="${done?'undo':'done'}" data-id="${t.id}" data-d="${d}">${CHECK}</button><div class="tx"><b>${esc(t.name)}${late?'<span class="tag late">hace rato · puede llevar más</span>':''}${who==='ayuda'?`<span class="tag help">${esc(S.cfg.helper||'ayuda')}</span>`:''}</b><span>${(room||'').replace(/ · $/,'')}${sz(t)===3?(room?' · ':'')+'grande':''}</span></div>${done?'':`<button class="more" data-a="topt" data-id="${t.id}" data-d="${d}" aria-label="Opciones de ${esc(t.name)}">⋯</button>`}</div>`;
 }
 function vHoy(){
   const t0=today(),p=planDays(t0,1)[0],ty=p.type;let h='';
@@ -339,12 +342,12 @@ function vMapa(){
   return `<section class="card"><h2>Tu casa hoy</h2><p class="small mute" style="margin:0 0 8px">Tocá un ambiente para ver sus tareas, marcar algo hecho o ponerlo fuera de servicio.</p>${s}<div class="legend"><span><i style="background:#8fd3b6"></i>Al día</span><span><i style="background:#ffd36b"></i>Le toca</span><span><i style="background:#f29a82"></i>Hace rato</span><span><i style="background:#c9c4ba"></i>Fuera de servicio</span></div></section>`;
 }
 function vSemana(){
-  const ps=planDays(today(),7);let h='<section class="card"><h2>Próximos 7 días</h2><p class="small mute" style="margin:0">Se recalcula solo: si algo no lo hiciste pasa a otro día con lugar, y si alguien te ayuda, se saca de la lista. Tocá el tipo de día para cambiarlo.</p>';
+  const ps=planDays(today(),7);let h='<section class="card"><h2>Próximos 7 días</h2><p class="small mute" style="margin:0">Se recalcula solo: si algo no lo hiciste pasa a otro día con lugar, y si alguien te ayuda, se saca de la lista. Tocá el tipo de día para cambiarlo, o una tarea para pasarla a otro día.</p>';
   for(const p of ps){
     h+=`<div class="day"><h3>${shortDate(p.d)}<button class="dtype ${p.type}" data-a="dtype" data-d="${p.d}">${TYPES[p.type]}</button><small>${p.items.filter(x=>!x.done).length+(p.deep?1:0)} tareas</small></h3>`;
     const items=p.items.filter(x=>!x.done);
     if(p.deep)h+=`<ul><li><b>Limpieza profunda: ${esc(roomName(p.deep.room))}</b></li></ul>`;
-    h+=items.length?`<ul>${items.map(x=>`<li>${esc(x.t.name)} <span class="mute">· ${x.t.room==='milo'?'Milo':esc(roomName(x.t.room))}</span></li>`).join('')}</ul>`:(p.deep?'':`<p class="small mute" style="margin:4px 0 0">${p.type==='afuera'?'Afuera.':'Libre.'}</p>`);
+    h+=items.length?`<ul>${items.map(x=>`<li><button class="lnk" data-a="topt" data-id="${x.t.id}" data-d="${p.d}">${esc(x.t.name)} <span class="mute">· ${x.t.room==='milo'?'Milo':esc(roomName(x.t.room))}</span></button></li>`).join('')}</ul>`:(p.deep?'':`<p class="small mute" style="margin:4px 0 0">${p.type==='afuera'?'Afuera.':'Libre.'}</p>`);
     h+='</div>';
   }
   const dp=deepFor(today());
@@ -354,7 +357,7 @@ function vSemana(){
 }
 function vMilo(){
   const ms=S.tasks.filter(t=>t.room==='milo'&&t.on&&(!t.muda||S.cfg.muda)),t0=today(),dn=new Set(doneOn(t0).map(e=>e.t));
-  let h=`<section class="card"><h2>El rincón de Milo</h2>${ms.map(t=>{const l=S.last[t.id];return taskRow(t,{done:dn.has(t.id),showRoom:false}).replace(/<span>([^<]*)<\/span><\/div><\/div>$/,(m,x)=>`<span>${x?x+' · ':''}${freqLabel(t.freq)}${l?' · última: '+(l===t0?'hoy':shortDate(l)):''}</span></div></div>`)}).join('')}</section>`;
+  let h=`<section class="card"><h2>El rincón de Milo</h2>${ms.map(t=>{const l=S.last[t.id];return taskRow(t,{done:dn.has(t.id),showRoom:false}).replace(/<span>([^<]*)<\/span><\/div>/,(m,x)=>`<span>${x?x+' · ':''}${freqLabel(t.freq)}${l?' · última: '+(l===t0?'hoy':shortDate(l)):''}</span></div>`)}).join('')}</section>`;
   h+=`<section class="card"><label class="switch"><input type="checkbox" data-a="muda" ${S.cfg.muda?'checked':''}><div><b>Época de muda</b><span>Suma "aspirar pelos de Milo" cada 2 días mientras esté activado.</span></div></label></section>`;
   h+=`<section class="card"><h2>Paseos</h2><p style="margin:0">Todos los días a la tarde, 1 a 1½ horas. Los días que hacés home office, también 45 minutos al mediodía. Los paseos no se descuentan del tiempo para la casa.</p></section>`;
   return h;
@@ -406,7 +409,7 @@ function roomSheet(id){
 function minsSheet(){
   let sel=4;
   const body=()=>{const t0=today(),dn=new Set(doneOn(t0).map(e=>e.t));
-    const c=active().filter(t=>!dn.has(t.id)).map(t=>({t,r:ratio(t,S.last[t.id],t0)})).filter(x=>x.r>=.6).sort((a,b)=>b.r-a.r||sz(a.t)-sz(b.t));
+    const c=active().filter(t=>!dn.has(t.id)&&!(S.snooze&&S.snooze[t.id]>t0)).map(t=>({t,r:ratio(t,S.last[t.id],t0)})).filter(x=>x.r>=.6).sort((a,b)=>b.r-a.r||sz(a.t)-sz(b.t));
     let used=0;const pick=[];for(const x of c){if(used+sz(x.t)<=sel){pick.push(x.t);used+=sz(x.t)}}
     return `<p class="small mute" style="margin:0">¿Cuánto tenés ganas de hacer? Te armo un combo con lo que más hace falta.</p><div class="mins">${[[2,'Un ratito'],[4,'Un rato'],[6,'Bastante'],[9,'Mucho']].map(([m,l])=>`<button data-m="${m}" aria-pressed="${m===sel}">${l}</button>`).join('')}</div>`+
       (pick.length?`<h3 style="font-size:16px;margin:16px 0 4px">${pick.length} ${pick.length===1?'tarea':'tareas'}</h3>`+pick.map(t=>`<div class="task"><div class="tx"><b>${esc(t.name)}</b><span>${t.room==='milo'?'Milo':esc(roomName(t.room))}${sz(t)===3?' · grande':''}</span></div>${whoBtns(t.id)}</div>`).join(''):'<p class="empty">No hay nada que haga falta ahora. ¡Descansá!</p>')};
@@ -457,6 +460,20 @@ function newTaskSheet(){
     const t={id:'c'+Date.now().toString(36),room,name,freq,size,kind:room==='milo'?'milo':'limpieza',on:true,custom:true};
     S.tasks.push(t);S.last[t.id]=addDays(today(),-dueGap(freq));save();el.remove();render();toast('Tarea agregada.')});
 }
+function taskOptSheet(id,d){
+  const t=S.tasks.find(x=>x.id===id);if(!t)return;
+  const t0=today(),from=d&&d>t0?d:t0;
+  const h=`<p class="small mute" style="margin:0 0 6px">Última vez: ${lastTxt(t)} · ${freqLabel(t.freq)}</p>`+
+   `<div class="opt"><h3>Ya lo hice otro día</h3><p class="small mute" style="margin:0 0 6px">Se anota en esa fecha y la próxima vez se cuenta desde ahí.</p><input type="date" id="od" max="${t0}" value="${addDays(t0,-1)}"><div class="btns"><button class="btn sm" data-o="past" data-who="yo">Lo hice yo</button><button class="btn ghost sm" data-o="past" data-who="ayuda">Lo hizo ${esc(S.cfg.helper||'otra persona')}</button></div></div>`+
+   `<div class="opt"><h3>Pasarla a otro día</h3><div class="btns" style="margin-top:4px"><button class="btn ghost sm" data-o="snz" data-to="${addDays(from,1)}">${from===t0?'Mañana':shortDate(addDays(from,1))}</button><button class="btn ghost sm" data-o="snz" data-to="${addDays(from,2)}">${shortDate(addDays(from,2))}</button></div><div class="row" style="margin-top:10px;flex-wrap:nowrap"><input type="date" id="sd" min="${addDays(t0,1)}" value="${addDays(from,3)}"><button class="btn ghost sm" data-o="snz">Pasar</button></div></div>`+
+   `<div class="opt"><h3>Esta vez no hace falta</h3><p class="small mute" style="margin:0 0 6px">No cuenta como hecha, pero la cuenta vuelve a empezar desde hoy.</p><button class="btn ghost sm" data-o="skip">Saltear</button></div>`;
+  sheet(t.name,h,(e,el)=>{
+    if(e.type!=='click')return;const b=e.target.closest('[data-o]');if(!b)return;
+    if(b.dataset.o==='past'){const v=el.querySelector('#od').value;if(!v||v>t0)return;markDone(id,b.dataset.who,v);if(S.snooze)delete S.snooze[id];save();el.remove();render();toast('Anotado el '+shortDate(v)+'.')}
+    else if(b.dataset.o==='snz'){const v=b.dataset.to||el.querySelector('#sd').value;if(!v||v<=t0)return;S.snooze=S.snooze||{};S.snooze[id]=v;save();el.remove();render();toast('La paso al '+shortDate(v)+'.')}
+    else if(b.dataset.o==='skip'){S.last[id]=t0;if(S.snooze)delete S.snooze[id];save();el.remove();render();toast('Salteada. Vuelve en su próximo turno.')}
+  });
+}
 function editTaskSheet(id){
   const t=S.tasks.find(x=>x.id===id);if(!t)return;
   const opts=[...ROOMS.map(r=>[r.id,roomName(r.id)]),['milo','Milo']];
@@ -506,6 +523,7 @@ document.addEventListener('click',e=>{
   else if(a==='deepday'){S.cfg.deepDay=+b.dataset.d;save();render()}
   else if(a==='tnew')newTaskSheet();
   else if(a==='tedit')editTaskSheet(id);
+  else if(a==='topt')taskOptSheet(id,b.dataset.d);
   else if(a==='bkcopy')backupSheet('copy');
   else if(a==='bkpaste')backupSheet('paste');
 });
