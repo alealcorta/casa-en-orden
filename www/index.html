@@ -369,11 +369,11 @@ function vAjustes(){
   h+=`<label class="f" for="anc">Un lunes de una semana A</label><input type="date" id="anc" data-a="anchor" value="${c.rot.anchor}"></section>`;
   h+=`<section class="card"><h2>Limpieza profunda</h2><label class="f">Qué día</label><div class="wk">${[1,2,3,4,5,6,0].map(d=>`<button data-a="deepday" data-d="${d}" aria-pressed="${c.deepDay===d}">${DOWS[d]}</button>`).join('')}</div></section>`;
   h+=`<section class="card"><h2>Ayuda</h2><label class="f" for="hlp">Nombre de quien te ayuda</label><input type="text" id="hlp" data-a="helper" value="${esc(c.helper)}"></section>`;
-  h+=`<section class="card"><h2>Tareas</h2><p class="small mute" style="margin:0 0 6px">Cada cuánto y de qué tamaño. Destildá las que no quieras.</p>`;
+  h+=`<section class="card"><h2>Tareas</h2><p class="small mute" style="margin:0 0 6px">Cada cuánto y de qué tamaño. Destildá las que quieras pausar, o tocá ✎ para cambiarles el nombre o borrarlas.</p>`;
   const groups=[...ROOMS.map(r=>r.id),'milo'];
   for(const g of groups){const ts=S.tasks.filter(t=>t.room===g);if(!ts.length)continue;
     h+=`<h3 style="font-size:15px;margin:14px 0 2px">${esc(g==='milo'?'Milo':roomName(g))}${roomOff(g)?'<span class="tag off">fuera de servicio</span>':''}</h3>`;
-    for(const t of ts)h+=`<div class="edit"><label class="row" style="gap:8px"><input type="checkbox" data-a="ton" data-id="${t.id}" ${t.on?'checked':''} style="width:20px;height:20px;accent-color:var(--g)"><span class="grow small">${esc(t.name)}</span></label><div class="row" style="gap:6px;padding-left:28px"><select data-a="tfreq" data-id="${t.id}" aria-label="Frecuencia de ${esc(t.name)}">${FREQS.map(f=>`<option value="${f}" ${Math.abs(f-t.freq)<.001?'selected':''}>${freqLabel(f)}</option>`).join('')}</select><select data-a="tsize" data-id="${t.id}" aria-label="Tamaño de ${esc(t.name)}">${Object.entries(SIZES).map(([v,l])=>`<option value="${v}" ${+v===sz(t)?'selected':''}>${l}</option>`).join('')}</select>${t.custom?`<button class="x" style="width:36px;height:36px" data-a="tdel" data-id="${t.id}" aria-label="Borrar ${esc(t.name)}">✕</button>`:''}</div></div>`;
+    for(const t of ts)h+=`<div class="edit"><div class="row" style="gap:8px;flex-wrap:nowrap"><label class="row grow" style="gap:8px;flex-wrap:nowrap"><input type="checkbox" data-a="ton" data-id="${t.id}" ${t.on?'checked':''} style="width:20px;height:20px;accent-color:var(--g)"><span class="grow small">${esc(t.name)}</span></label><button class="x" style="width:40px;height:40px;font-size:16px" data-a="tedit" data-id="${t.id}" aria-label="Editar o borrar ${esc(t.name)}">✎</button></div><div class="row" style="gap:6px;padding-left:28px"><select data-a="tfreq" data-id="${t.id}" aria-label="Frecuencia de ${esc(t.name)}">${FREQS.map(f=>`<option value="${f}" ${Math.abs(f-t.freq)<.001?'selected':''}>${freqLabel(f)}</option>`).join('')}</select><select data-a="tsize" data-id="${t.id}" aria-label="Tamaño de ${esc(t.name)}">${Object.entries(SIZES).map(([v,l])=>`<option value="${v}" ${+v===sz(t)?'selected':''}>${l}</option>`).join('')}</select></div></div>`;
   }
   h+=`<div class="btns"><button class="btn ghost" data-a="tnew">Agregar una tarea</button></div></section>`;
   h+=`<section class="card"><h2>Copia de seguridad</h2><p class="small mute" style="margin:0">Los datos viven solo en este celular. Copiá el texto y guardalo en algún lado; para recuperarlo, pegalo acá.</p><div class="btns"><button class="btn" data-a="bkcopy">Copiar datos</button><button class="btn ghost" data-a="bkpaste">Pegar datos</button></div></section>`;
@@ -457,6 +457,23 @@ function newTaskSheet(){
     const t={id:'c'+Date.now().toString(36),room,name,freq,size,kind:room==='milo'?'milo':'limpieza',on:true,custom:true};
     S.tasks.push(t);S.last[t.id]=addDays(today(),-dueGap(freq));save();el.remove();render();toast('Tarea agregada.')});
 }
+function editTaskSheet(id){
+  const t=S.tasks.find(x=>x.id===id);if(!t)return;
+  const opts=[...ROOMS.map(r=>[r.id,roomName(r.id)]),['milo','Milo']];
+  let confirmDel=false;
+  const body=()=>`<label class="f" for="en">Nombre</label><input type="text" id="en" value="${esc(t.name)}"><label class="f" for="er">Dónde</label><select id="er">${opts.map(([k,v])=>`<option value="${k}" ${k===t.room?'selected':''}>${esc(v)}</option>`).join('')}</select><label class="f" for="ef">Cada cuánto</label><select id="ef">${FREQS.map(f=>`<option value="${f}" ${Math.abs(f-t.freq)<.001?'selected':''}>${freqLabel(f)}</option>`).join('')}</select><label class="f" for="es">Tamaño</label><select id="es">${Object.entries(SIZES).map(([v,l])=>`<option value="${v}" ${+v===sz(t)?'selected':''}>${l}</option>`).join('')}</select><label class="f" for="el">Última vez que se hizo</label><input type="date" id="el" max="${today()}" value="${S.last[t.id]||''}"><p class="small mute" style="margin:4px 0 0">Si hace mucho que no se hace, poné una fecha vieja y la app la va a priorizar.</p><div class="btns"><button class="btn" data-ok>Guardar</button><button class="btn ghost" data-del style="${confirmDel?'background:var(--rs);color:var(--r)':''}">${confirmDel?'Tocá de nuevo para borrar':'Borrar tarea'}</button></div>`;
+  sheet('Editar tarea',body(),(e,el)=>{
+    if(e.type!=='click')return;
+    if(e.target.closest('[data-del]')){
+      if(!confirmDel){confirmDel=true;el.querySelector('[data-del]').outerHTML=`<button class="btn ghost" data-del style="background:var(--rs);color:var(--r)">Tocá de nuevo para borrar</button>`;return}
+      S.tasks=S.tasks.filter(x=>x.id!==id);delete S.last[id];save();el.remove();render();toast('Tarea borrada.');return}
+    if(!e.target.closest('[data-ok]'))return;
+    const name=el.querySelector('#en').value.trim();if(!name){el.querySelector('#en').focus();return}
+    t.name=name;t.room=el.querySelector('#er').value;t.freq=+el.querySelector('#ef').value;t.size=+el.querySelector('#es').value;
+    if(t.room==='milo')t.kind='milo';else if(t.kind==='milo')t.kind='limpieza';
+    const l=el.querySelector('#el').value;if(l&&l<=today())S.last[t.id]=l;
+    save();el.remove();render();toast('Guardado.')});
+}
 function backupSheet(mode){
   const txt=JSON.stringify(S);
   sheet(mode==='copy'?'Copiar datos':'Pegar datos',mode==='copy'?`<p class="small mute" style="margin:0 0 8px">Ya lo copié. Si no, seleccioná todo el texto.</p><textarea readonly id="bk">${esc(txt)}</textarea>`:`<p class="small mute" style="margin:0 0 8px">Pegá el texto que guardaste. Reemplaza todo lo que hay ahora.</p><textarea id="bk"></textarea><div class="btns"><button class="btn" data-ok>Recuperar</button></div>`,(e,el)=>{
@@ -488,7 +505,7 @@ document.addEventListener('click',e=>{
   else if(a==='rot'){const w=S.cfg.rot.weeks[+b.dataset.w],d=+b.dataset.d,i=w.indexOf(d);i<0?w.push(d):w.splice(i,1);w.sort();save();render()}
   else if(a==='deepday'){S.cfg.deepDay=+b.dataset.d;save();render()}
   else if(a==='tnew')newTaskSheet();
-  else if(a==='tdel'){const i=S.tasks.findIndex(t=>t.id===id);if(i>=0&&confirm('¿Borrar "'+S.tasks[i].name+'"?')){S.tasks.splice(i,1);save();render()}}
+  else if(a==='tedit')editTaskSheet(id);
   else if(a==='bkcopy')backupSheet('copy');
   else if(a==='bkpaste')backupSheet('paste');
 });
