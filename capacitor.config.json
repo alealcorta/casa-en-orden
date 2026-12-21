@@ -1,0 +1,8 @@
+{
+  "appId": "com.casaenorden.app",
+  "appName": "Casa en Orden",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#16504a"
+  }
+}

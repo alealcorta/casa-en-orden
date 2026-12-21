@@ -1,0 +1,130 @@
+name: Armar APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Bajar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar dependencias
+        run: npm install
+
+      - name: Anotar el número de versión en la app
+        # La app compara este número con el del último APK publicado para
+        # avisar cuando hay una actualización.
+        # También anota la huella de la parte nativa (todo lo que no es www/):
+        # si no cambió, la app se actualiza en vivo bajando solo el index.html;
+        # si cambió, baja el APK y abre el instalador.
+        run: |
+          nativo=$(git ls-files | grep -vE '^www/|\.md$' | sort | xargs sha256sum | sha256sum | cut -c1-16)
+          echo "NATIVO=$nativo" >> "$GITHUB_ENV"
+          sed -i -E "s/const APK_VERSION=[0-9]+;/const APK_VERSION=${GITHUB_RUN_NUMBER};/" www/index.html
+          sed -i -E "s/const APK_NATIVE='[0-9a-f]*';/const APK_NATIVE='${nativo}';/" www/index.html
+          grep -q "const APK_VERSION=${GITHUB_RUN_NUMBER};" www/index.html
+          grep -q "const APK_NATIVE='${nativo}';" www/index.html
+          echo "Versión 1.${GITHUB_RUN_NUMBER}, nativo ${nativo}"
+
+      - name: Crear el proyecto Android
+        run: |
+          if [ ! -d android ]; then npx cap add android; fi
+          npx cap sync android
+
+      - name: Permitir abrir el instalador de actualizaciones
+        # Sin este permiso Android no deja que la app abra el instalador del APK
+        # nuevo que bajó.
+        run: |
+          grep -q REQUEST_INSTALL_PACKAGES android/app/src/main/AndroidManifest.xml || \
+            sed -i 's#</manifest>#    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          grep REQUEST_INSTALL_PACKAGES android/app/src/main/AndroidManifest.xml
+
+      - name: Poner el ícono de la app
+        # Los íconos están en icono/res (adaptativo para Android 8+ y los
+        # clásicos para celus más viejos). Pisan los íconos de Capacitor.
+        run: cp -r icono/res/. android/app/src/main/res/
+
+      - name: Usar siempre la misma firma
+        # Android solo deja instalar una actualización encima si está firmada
+        # con la misma llave. Antes se generaba una llave nueva en cada corrida
+        # y por eso el celu decía "conflicto con un paquete". Le decimos a
+        # Gradle que firme con la llave fija de firma/debug.keystore.
+        run: |
+          cat >> android/app/build.gradle <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  debug {
+                      storeFile rootProject.file('../firma/debug.keystore')
+                      storePassword 'android'
+                      keyAlias 'androiddebugkey'
+                      keyPassword 'android'
+                  }
+              }
+          }
+          GRADLE
+
+      - name: Numerar la versión
+        # Cada APK lleva un número de versión mayor que el anterior.
+        run: |
+          sed -i -E "s/versionCode [0-9]+/versionCode ${GITHUB_RUN_NUMBER}/" android/app/build.gradle
+          sed -i -E "s/versionName \"[^\"]*\"/versionName \"1.${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+
+      - name: Compilar el APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Renombrar el APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Casa-en-Orden.apk
+
+      - name: Comprobar que el APK tiene la firma fija
+        # Si la firma no coincide, no se publica nada (así nunca sale un APK
+        # que no se pueda instalar encima del anterior).
+        run: |
+          huella() { grep -oE '([0-9A-F]{2}:){31}[0-9A-F]{2}' | head -1; }
+          esperada=$(keytool -list -keystore firma/debug.keystore -storepass android -alias androiddebugkey | huella)
+          real=$(keytool -printcert -jarfile Casa-en-Orden.apk | grep -i 'SHA256' | huella)
+          echo "Esperada: $esperada"
+          echo "APK:      $real"
+          test -n "$esperada" && test "$esperada" = "$real"
+
+      - name: Guardar el APK en el resumen de la ejecución
+        uses: actions/upload-artifact@v4
+        with:
+          name: Casa-en-Orden-apk
+          path: Casa-en-Orden.apk
+
+      - name: Publicar el APK en Releases
+        # En los pull requests solo se comprueba que el APK se arme; se publica
+        # recién cuando el cambio llega a main.
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete ultima-version --cleanup-tag --yes || true
+          cp www/index.html index.html
+          gh release create ultima-version Casa-en-Orden.apk index.html \
+            --title "Casa en Orden (última versión)" \
+            --notes "APK versión 1.${GITHUB_RUN_NUMBER}, nativo ${NATIVO}, armado automáticamente desde el commit ${GITHUB_SHA::7}."

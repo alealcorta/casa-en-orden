@@ -1,3 +1,59 @@
 # Casa en Orden
 
-App para organizar la limpieza y el orden de la casa.
+App para organizar la limpieza y el orden del departamento de a poquito, sin volverse loca: cada día te dice qué hacer según el tiempo que tenés.
+
+La app es una página HTML (`www/index.html`) empaquetada como APK de Android con [Capacitor](https://capacitorjs.com), igual que Fat-Ale.
+
+## Qué hace
+
+- **Hoy**: las tareas del día, armadas según cuánto tiempo tenés (oficina, en casa, finde o afuera). Lo que no hiciste se pasa solo a otro día con lugar.
+- **Tengo un rato libre**: elegís cuántos minutos tenés y te arma un combo con lo que más hace falta.
+- **Marcar algo hecho**: si hiciste algo de más, o te ayudaron, lo marcás y el plan se recalcula.
+- **Mapa**: el plano del departamento pintado según hace cuánto que no se atiende cada ambiente (verde, amarillo, rojo). Tocando un ambiente podés ponerlo **fuera de servicio** y deja de generar tareas.
+- **Semana**: los próximos 7 días y la **limpieza profunda** de la semana, que rota de ambiente.
+- **Milo**: peinarlo y cepillarle los dientes 3 veces por semana, lavar su cama, juguetes y comedero, y un interruptor de **época de muda**. Los paseos se muestran pero no restan tiempo.
+- **Racha suave**: cuenta los días que hiciste algo, con un día libre por semana y sin contar los días afuera.
+- **Ajustes**: minutos por tipo de día, rotación de oficina de tres semanas (A, B, C), día de limpieza profunda, nombre de quien ayuda, todas las tareas (frecuencia, minutos, agregar o apagar) y copia de seguridad.
+
+Los días de oficina salen de la rotación cargada en Ajustes (semana A: martes y viernes; B: miércoles; C: lunes y jueves; la semana del 21/12/2026 es B). La app no lee Google Calendar: si un día cambia, se toca el tipo de día y se cambia a mano.
+
+## Cómo se arma el APK
+
+Cada vez que se sube un cambio a `main`, GitHub Actions arma el APK solo:
+
+1. En la pestaña **Actions** esperá a que termine **Armar APK** (unos 5 minutos).
+2. En **Releases** → **Casa en Orden (última versión)** descargá `Casa-en-Orden.apk` desde el celular.
+3. Abrilo. Android va a pedir permiso para instalar apps de origen desconocido: aceptalo.
+
+En los pull requests el workflow solo comprueba que el APK se arme, sin publicarlo.
+
+## Actualizaciones desde la app
+
+Al abrirla, la app se fija si hay una versión nueva en Releases:
+
+- **Si solo cambió `www/index.html`**, baja la página nueva y se recarga sola.
+- **Si cambió algo nativo** (plugins, ícono, firma, workflow), baja el APK y abre el instalador: hay que tocar **Instalar** y después **Abrir**.
+
+Esto necesita que el repositorio sea **público**, porque la app consulta Releases sin iniciar sesión.
+
+## Firma del APK
+
+Android solo instala una versión nueva encima de la anterior si las dos tienen la misma firma. La llave está en `firma/debug.keystore` y el workflow la usa siempre. **No la borres ni la cambies**: si cambia, hay que desinstalar la app (y se pierden los datos).
+
+## Datos
+
+Se guardan solo en el celular. En **Ajustes → Copia de seguridad** podés copiarlos como texto y recuperarlos después. Si desinstalás la app, se borran.
+
+## Ícono
+
+Una casita con un tilde y destellos sobre verde petróleo, en `icono/`. Los SVG son los originales (`fg.svg` frente, `bg.svg` fondo, `c.svg` completo) y `icono/res` tiene los PNG para Android. El workflow los copia al proyecto Android antes de compilar.
+
+## Armarlo en la compu (opcional)
+
+Requiere Node 22, JDK 21 y Android SDK.
+
+```bash
+npm install
+npx cap add android
+npm run build:apk
+```

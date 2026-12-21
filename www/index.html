@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Casa en Orden</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tranquila y amable, como una amiga ordenada que no te reta
+   IDEA: la casa vista desde arriba, que se va "pintando" de verde a medida que la atendés
+   COLOUR and TYPE: verde petróleo, menta y amarillo destello sobre arena; Outfit + Plus Jakarta Sans
+   LAYOUT: una columna de 640px, tarjetas redondeadas, barra flotante abajo */
+:root{color-scheme:light dark;--bg:light-dark(#f5f1e8,#0f1b19);--card:light-dark(#fff,#182825);--ink:light-dark(#1d2b29,#e8f1ee);--mute:light-dark(#6b7a76,#9db0ab);--line:light-dark(#e7e1d4,#2a3d39);--g:light-dark(#1f8f7a,#4fd1b3);--gs:light-dark(#dff3ec,#1c3a33);--gb:#16504a;--y:#ffc94d;--ys:light-dark(#fff4d6,#3a3218);--r:light-dark(#e0694c,#ff9479);--rs:light-dark(#fde5dd,#40231c);--sh:0 1px 2px rgb(22 80 74/.06),0 10px 30px -12px rgb(22 80 74/.22)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:Outfit,system-ui,sans-serif;font-weight:700;letter-spacing:-.01em;line-height:1.15;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+.card{background:var(--card);border-radius:24px;padding:18px;margin:14px 0;box-shadow:var(--sh)}
+.card h2{font-size:20px;margin-bottom:8px}
+.mute{color:var(--mute)}.small{font-size:14px}
+.btn{min-height:48px;border-radius:999px;border:0;padding:10px 22px;background:var(--g);color:#fff;font-weight:700}
+.btn.ghost{background:var(--gs);color:var(--g)}
+.btn.sm{min-height:40px;padding:6px 16px;font-size:14px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+input[type=text],input[type=number],input[type=date],select,textarea{font-size:16px;min-height:44px;padding:8px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);width:100%}
+textarea{min-height:120px}
+label.f{display:block;margin:10px 0 4px;font-weight:600;font-size:14px}
+.top{background:var(--gb);color:#fff;padding:22px 0 28px;border-radius:0 0 32px 32px;position:relative;overflow:hidden}
+.top h1{font-size:32px;font-weight:800}
+.top .sub{opacity:.85;font-size:15px;margin-top:4px}
+.deco{position:absolute;right:-10px;top:-6px;width:150px;height:150px;opacity:.9;pointer-events:none}
+.chip{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:6px 14px;min-height:36px;font-size:14px;font-weight:700;background:#ffffff22;color:#fff;margin-top:10px}
+nav.bar{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));background:var(--card);border-radius:24px;box-shadow:0 10px 30px -8px rgb(22 80 74/.4);z-index:5;max-width:620px;margin:0 auto}
+nav.bar .in{padding:6px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+nav.bar button{border:0;background:none;min-height:56px;border-radius:18px;font-size:12px;font-weight:700;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav.bar button svg{width:24px;height:24px}
+nav.bar button[aria-current=page]{color:var(--g);background:var(--gs)}
+.task{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.task:first-of-type{border-top:0}
+.task .tx{flex:1}
+.task .tx b{display:block;font-weight:600}
+.task .tx span{font-size:13px;color:var(--mute)}
+.chk{flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:var(--bg);display:grid;place-items:center;padding:0}
+.chk svg{width:22px;height:22px;opacity:0}
+.chk[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+.chk[aria-pressed=true] svg{opacity:1}
+.task.done .tx b{text-decoration:line-through;color:var(--mute)}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:4px;vertical-align:1px}
+.tag.late{background:var(--rs);color:var(--r)}
+.tag.help{background:var(--ys);color:light-dark(#8a6400,#ffd77a)}
+.tag.off{background:var(--line);color:var(--mute)}
+.meter{height:10px;border-radius:999px;background:var(--line);overflow:hidden;margin:6px 0 2px}
+.meter i{display:block;height:100%;background:var(--g);border-radius:999px}
+.meter.over i{background:var(--r)}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row .grow{flex:1}
+.empty{text-align:center;padding:10px 0;color:var(--mute)}
+.mins{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.mins button{min-height:52px;border-radius:16px;border:0;background:var(--gs);color:var(--g);font:700 18px Outfit,sans-serif}
+.mins button[aria-pressed=true]{background:var(--g);color:#fff}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.seg button{min-height:48px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);font-weight:700;font-size:14px}
+.seg button[aria-pressed=true]{border-color:var(--g);background:var(--gs);color:var(--g)}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:6px}
+.wk button{min-height:40px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:700;font-size:13px;padding:0}
+.wk button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+.day{border-top:1px solid var(--line);padding:12px 0}
+.day:first-of-type{border-top:0}
+.day h3{font-size:17px;display:flex;align-items:center;gap:8px}
+.day h3 small{margin-left:auto;font:600 13px "Plus Jakarta Sans",sans-serif;color:var(--mute)}
+.day ul{margin:6px 0 0;padding-left:20px;font-size:14px}
+.dtype{border:0;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;background:var(--gs);color:var(--g);min-height:30px}
+.dtype.oficina{background:var(--ys);color:light-dark(#8a6400,#ffd77a)}
+.dtype.afuera{background:var(--line);color:var(--mute)}
+/* mapa */
+.map{width:100%;height:auto;display:block;touch-action:manipulation}
+.map .rm{cursor:pointer;stroke:var(--card);stroke-width:3;transition:filter .15s}
+.map .rm:hover{filter:brightness(.95)}
+.map .rm.ok{fill:#8fd3b6}.map .rm.meh{fill:#ffd36b}.map .rm.bad{fill:#f29a82}.map .rm.off{fill:url(#hatch)}.map .rm.none{fill:light-dark(#e4ded0,#2a3d39)}
+.map text{font:700 12px "Plus Jakarta Sans",sans-serif;fill:#1d2b29;pointer-events:none;text-anchor:middle;dominant-baseline:middle}
+.map text.s{font-size:9px}
+.map .lift{fill:light-dark(#2b3533,#050a09)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin-top:10px;color:var(--mute)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+.streak{display:flex;align-items:center;gap:14px}
+.streak .n{font:800 40px/1 Outfit,sans-serif;color:var(--g)}
+.dots{display:flex;gap:6px;margin-top:8px}
+.dots i{width:26px;height:26px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:700;color:var(--mute)}
+.dots i.y{background:var(--g);color:#fff}.dots i.f{background:var(--ys);color:light-dark(#8a6400,#ffd77a)}
+.sheetbg{position:fixed;inset:0;background:rgb(10 30 27/.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:100%;max-width:640px;max-height:88vh;overflow-y:auto;border-radius:28px 28px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px -10px rgb(0 0 0/.35)}
+.sheet .sh{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.sheet .sh h2{flex:1;font-size:22px}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:var(--bg);font-size:20px}
+.switch{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--bg);margin:10px 0;cursor:pointer}
+.switch input{width:22px;height:22px;accent-color:var(--g)}
+.switch b{display:block}.switch span{font-size:13px;color:var(--mute)}
+.who{display:flex;gap:6px}
+.who button{min-height:40px;border-radius:999px;border:0;padding:6px 12px;font-size:13px;font-weight:700;background:var(--gs);color:var(--g)}
+.who button.h{background:var(--ys);color:light-dark(#8a6400,#ffd77a)}
+.edit{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:8px 0;border-top:1px solid var(--line)}
+.edit select{min-height:40px;padding:4px 8px;font-size:14px;width:auto}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;font-size:14px;z-index:30;display:flex;gap:12px;align-items:center;max-width:92vw}
+.toast button{border:0;background:none;color:var(--y);font-weight:800;min-height:36px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><svg class="deco" viewBox="0 0 150 150" aria-hidden="true"><path d="M110 20q3 15 18 18q-15 3-18 18q-3-15-18-18q15-3 18-18Z" fill="#ffc94d"/><path d="M60 8q1.6 8 9.6 9.6q-8 1.6-9.6 9.6q-1.6-8-9.6-9.6q8-1.6 9.6-9.6Z" fill="#ffc94d" opacity=".8"/><circle cx="130" cy="90" r="5" fill="#2bb39a"/><circle cx="80" cy="60" r="3" fill="#fbf6ec" opacity=".6"/></svg><div class="wrap" id="hdr"></div></header>
+<main class="wrap" id="app"></main>
+<nav class="bar" aria-label="Secciones"><div class="in" id="nav"></div></nav>
+<script>
+{
+/* ---------- fechas ---------- */
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
+const diff=(a,b)=>Math.round((parse(b)-parse(a))/864e5); // días de a hasta b
+const today=()=>iso(new Date());
+const dow=s=>parse(s).getDay();
+const monday=s=>addDays(s,-((dow(s)+6)%7));
+const DOWS=['dom','lun','mar','mié','jue','vie','sáb'];
+const DOWL=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const longDate=s=>{const d=parse(s);return DOWL[d.getDay()]+' '+d.getDate()+' de '+MES[d.getMonth()]};
+const shortDate=s=>{const d=parse(s);return DOWS[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1)};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- el departamento (coordenadas del plano) ---------- */
+const R=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+const ROOMS=[
+ {id:'living',name:'Living-comedor',p:[[233,58],[462,58],[462,298],[355,298],[355,175],[288,175],[288,212],[233,212]],l:[348,115]},
+ {id:'balcon1',name:'Balcón del living',p:R(275,14,162,41),l:[356,35]},
+ {id:'escritorio',name:'Escritorio',p:R(90,58,138,100),l:[159,108]},
+ {id:'placard1',name:'Placard del escritorio',short:'Placard',p:R(98,161,90,20),l:[143,171],s:1},
+ {id:'hab1',name:'Habitación 1',p:R(90,184,106,96),l:[143,232]},
+ {id:'placard2',name:'Placard habitación 1',short:'Placard',p:R(94,283,102,17),l:[145,292],s:1},
+ {id:'hab2',name:'Habitación 2',p:R(90,303,106,90),l:[143,348]},
+ {id:'placard3',name:'Placard habitación 2',short:'Placard',p:R(98,396,90,17),l:[143,405],s:1},
+ {id:'principal',name:'Habitación principal',short:'Principal',p:R(90,416,140,104),l:[160,468]},
+ {id:'balcon2',name:'Balcón de la principal',short:'Balcón',p:R(45,333,43,187),l:[66,426],s:1,rot:1},
+ {id:'pasillo',name:'Pasillo',p:R(198,160,32,254),l:[214,290],s:1,rot:1},
+ {id:'palier',name:'Palier',p:R(290,177,62,53),l:[321,203],s:1},
+ {id:'banio',name:'Baño social',short:'Baño',p:R(232,214,56,82),l:[260,255],s:1},
+ {id:'banioP',name:'Baño principal',short:'Baño ppal.',p:R(232,330,64,75),l:[264,367],s:1},
+ {id:'cocina',name:'Cocina',p:[[232,300],[462,300],[462,372],[378,372],[378,418],[386,418],[386,440],[350,440],[350,405],[298,405],[298,328],[232,328]],l:[360,338]},
+ {id:'lavadero',name:'Lavadero',p:R(380,374,82,42),l:[421,395],s:1},
+ {id:'servicio',name:'Cuarto de servicio',short:'Servicio',p:R(388,420,74,100),l:[425,470]},
+ {id:'banioS',name:'Baño de servicio',short:'Baño',p:R(350,442,36,48),l:[368,466],s:1},
+];
+const ROOM=Object.fromEntries(ROOMS.map(r=>[r.id,r]));
+ROOM.milo={id:'milo',name:'Milo'};
+
+/* frecuencias: días entre una vez y la siguiente (7/3 = tres veces por semana) */
+const FREQS=[1,2,7/3,3,3.5,4,5,7,10,14,21,30,45,60,90];
+const freqLabel=f=>{if(f===1)return'todos los días';const n=7/f;if(f<7&&Math.abs(n-Math.round(n))<.01)return Math.round(n)+' veces por semana';if(f===7)return'una vez por semana';if(f%7===0)return'cada '+f/7+' semanas';return'cada '+f+' días'};
+const dueGap=f=>Math.max(1,Math.round(f));
+
+const T=(room,name,freq,min,kind='limpieza',extra={})=>({room,name,freq,min,kind,...extra});
+const DEFAULT_TASKS=[
+ T('living','Ordenar mesa y sillón',4,10,'orden'),T('living','Aspirar o barrer',5,15),T('living','Trapear',14,15),T('living','Quitar el polvo',14,10),T('living','Limpiar vidrios',45,25),
+ T('balcon1','Barrer el balcón',30,15),
+ T('cocina','Sacar la basura',3,5,'orden'),T('cocina','Barrer y trapear',7,15),T('cocina','Hornallas y anafe',7,10),T('cocina','Microondas',21,10),T('cocina','Revisar y limpiar la heladera',30,20),T('cocina','Ordenar alacenas',60,25,'orden'),
+ T('banio','Inodoro, bacha y espejo',14,10),T('banio','Trapear',21,5),T('banio','Cambiar la toalla',14,2,'orden'),
+ T('banioP','Inodoro, bacha y espejo',7,15),T('banioP','Ducha',7,20),T('banioP','Trapear',14,5),T('banioP','Cambiar toallas',7,3,'orden'),T('banioP','Ordenar productos',60,10,'orden'),
+ T('banioS','Limpieza general',30,15),
+ T('principal','Cambiar las sábanas',7,15),T('principal','Ordenar ropa y mesas de luz',5,10,'orden'),T('principal','Aspirar',10,10),T('principal','Quitar el polvo',21,10),
+ T('hab1','Ordenar',21,10,'orden'),T('hab1','Aspirar',21,10),T('hab1','Quitar el polvo',30,10),
+ T('hab2','Ordenar',21,10,'orden'),T('hab2','Aspirar',21,10),T('hab2','Quitar el polvo',30,10),
+ T('escritorio','Ordenar el escritorio',7,10,'orden'),T('escritorio','Aspirar',14,10),T('escritorio','Quitar el polvo',21,10),
+ T('placard1','Ordenar el placard',60,30,'orden'),T('placard2','Ordenar el placard',60,30,'orden'),T('placard3','Ordenar el placard',60,30,'orden'),
+ T('pasillo','Aspirar el pasillo',7,5),T('palier','Barrer el palier',14,5),
+ T('balcon2','Barrer el balcón',30,15),
+ T('lavadero','Lavar, colgar y guardar ropa',4,20,'orden'),T('lavadero','Ordenar el lavadero',30,10,'orden'),
+ T('servicio','Ordenar el cuarto de servicio',30,15,'orden'),
+ T('milo','Peinar a Milo',7/3,10,'milo'),T('milo','Cepillarle los dientes a Milo',7/3,5,'milo'),T('milo','Lavar comedero y bebedero',4,5,'milo'),T('milo','Lavar la cama de Milo',14,15,'milo'),T('milo','Lavar los juguetes de Milo',21,10,'milo'),
+ T('milo','Aspirar pelos de Milo (muda)',2,10,'milo',{muda:true}),
+];
+const TYPES={oficina:'Oficina',casa:'En casa',finde:'Finde',afuera:'Afuera'};
+const TYPE_HELP={oficina:'Vas a la oficina: poquito y rápido.',casa:'Home office: un rato al mediodía o a la tarde.',finde:'Más tiempo, sin apuro.',afuera:'No estás en casa: no te toca nada.'};
+
+/* ---------- estado ---------- */
+const KEY='casa-en-orden';
+let S;
+function blank(){
+  const t0=today();
+  const tasks=DEFAULT_TASKS.map((t,i)=>({id:'t'+i,on:true,...t}));
+  const last={};
+  // Primera vez: repartimos las tareas a lo largo de su ciclo para que no caigan todas el mismo día.
+  tasks.forEach((t,i)=>{const g=dueGap(t.freq);last[t.id]=addDays(t0,-((i*37+11)%g)-1)});
+  return {v:1,created:t0,rooms:{},tasks,last,log:[],days:{},deep:{},
+    cfg:{budget:{oficina:20,casa:55,finde:90,afuera:0},
+      // Rotación de oficina de Ale, según su calendario "Oficina":
+      // A = martes y viernes, B = miércoles, C = lunes y jueves.
+      // La semana del lunes 4/1/2027 es una A (la del 21/12/2026 es una B).
+      rot:{anchor:'2027-01-04',weeks:[[2,5],[3],[1,4]]},
+      deepDay:6,deepMin:45,helper:'Rodri',muda:false}};
+}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v)return s}catch(e){}return null}
+function save(){localStorage.setItem(KEY,JSON.stringify(S))}
+S=load()||blank();if(!localStorage.getItem(KEY))save();
+
+/* ---------- reglas ---------- */
+const roomOff=id=>id!=='milo'&&!!(S.rooms[id]&&S.rooms[id].off);
+const roomName=id=>(S.rooms[id]&&S.rooms[id].name)||ROOM[id].name;
+const active=()=>S.tasks.filter(t=>t.on&&!roomOff(t.room)&&(!t.muda||S.cfg.muda));
+const ratio=(t,last,d)=>last?diff(last,d)/dueGap(t.freq):9;
+function weekIdx(d){const n=Math.floor(diff(S.cfg.rot.anchor,monday(d))/7);return((n%3)+3)%3}
+function autoType(d){const w=dow(d);if(w===0||w===6)return'finde';return S.cfg.rot.weeks[weekIdx(d)].includes(w)?'oficina':'casa'}
+const dayType=d=>S.days[d]||autoType(d);
+const budget=d=>S.cfg.budget[dayType(d)]||0;
+
+/* limpieza profunda: un ambiente por semana, rotando */
+function deepRooms(){return ROOMS.filter(r=>!roomOff(r.id)&&S.tasks.some(t=>t.room===r.id&&t.on)&&!/^placard|^balcon|palier|pasillo/.test(r.id))}
+function deepFor(d){const list=deepRooms();if(!list.length)return null;const wk=monday(d);const n=Math.floor(diff('2026-12-21',wk)/7);return{week:wk,room:list[((n%list.length)+list.length)%list.length].id,date:addDays(wk,(S.cfg.deepDay+6)%7)}}
+
+const doneOn=d=>S.log.filter(e=>e.d===d);
+function planDays(from,n){
+  const last={...S.last},out=[],t0=today();
+  for(let i=0;i<n;i++){
+    const d=addDays(from,i),b=budget(d),items=[];let used=0;
+    if(d===t0){for(const e of doneOn(d)){const t=S.tasks.find(x=>x.id===e.t);if(t){items.push({t,done:true,who:e.who});if(e.who!=='ayuda')used+=t.min}}}
+    const have=new Set(items.map(x=>x.t.id));
+    const dp=deepFor(d);let deep=null;
+    if(dp&&dp.date===d&&!S.deep[dp.week]&&b>0){deep=dp;used+=S.cfg.deepMin}
+    const cands=active().filter(t=>!have.has(t.id)&&diff(last[t.id]||'2000-01-01',d)>=dueGap(t.freq))
+      .sort((a,c)=>ratio(c,last[c.id],d)-ratio(a,last[a.id],d)||a.min-c.min);
+    for(const t of cands){if(used+t.min<=b){items.push({t,late:ratio(t,last[t.id],d)>=1.5});used+=t.min;last[t.id]=d}}
+    out.push({d,type:dayType(d),b,used,items,deep});
+  }
+  return out;
+}
+function fresh(id){
+  const ts=active().filter(t=>t.room===id);if(roomOff(id))return'off';if(!ts.length)return'none';
+  const t0=today(),w=Math.max(...ts.map(t=>ratio(t,S.last[t.id],t0)));
+  return w<=1?'ok':w<1.6?'meh':'bad';
+}
+function markDone(id,who='yo',d=today()){
+  const prev=S.last[id]||null;
+  S.log.push({t:id,d,who,prev});
+  if(!prev||prev<=d)S.last[id]=d;
+  if(S.log.length>3000)S.log=S.log.slice(-3000);
+  save();
+}
+function undoDone(id,d=today()){
+  const i=S.log.map(e=>e.t===id&&e.d===d).lastIndexOf(true);if(i<0)return;
+  const e=S.log.splice(i,1)[0];
+  const other=S.log.filter(x=>x.t===id).map(x=>x.d).sort().pop();
+  S.last[id]=other&&(!e.prev||other>e.prev)?other:e.prev;save();
+}
+function doDeep(dp,who){
+  S.deep[dp.week]=today();
+  for(const t of active().filter(t=>t.room===dp.room))markDone(t.id,who);
+  save();
+}
+function streak(){
+  const days=new Set(S.log.map(e=>e.d));let n=0,d=today();const free=new Set();
+  if(!days.has(d))d=addDays(d,-1);
+  for(let k=0;k<400;k++,d=addDays(d,-1)){
+    if(days.has(d)){n++;continue}
+    if(dayType(d)==='afuera'||d<S.created)continue; // días afuera o antes de empezar no cortan nada
+    const wk=monday(d);if(!free.has(wk)){free.add(wk);continue} // un día libre por semana, sin culpa
+    break;
+  }
+  return n;
+}
+function weeklyLoad(){
+  const load=active().reduce((a,t)=>a+t.min*7/dueGap(t.freq),0)+S.cfg.deepMin;
+  let avail=0;const wk=monday(today());for(let i=0;i<21;i++)avail+=budget(addDays(wk,i));
+  return{load:Math.round(load),avail:Math.round(avail/3)};
+}
+
+/* ---------- interfaz ---------- */
+let tab='hoy';
+const ICONS={
+ hoy:'<path d="M5 12l5 5L20 7"/>',
+ mapa:'<path d="M3 21V9l9-6 9 6v12z"/><path d="M9 21v-7h6v7"/>',
+ semana:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+ milo:'<circle cx="7" cy="9" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="9" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5c0 2-2 3-4 2-2 1-4 0-4-2z"/>',
+ ajustes:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'};
+const TABS={hoy:'Hoy',mapa:'Mapa',semana:'Semana',milo:'Milo',ajustes:'Ajustes'};
+const svgI=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
+
+function render(){
+  document.getElementById('nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-tab="${k}" ${tab===k?'aria-current="page"':''}>${svgI(k)}${v}</button>`).join('');
+  const t0=today(),ty=dayType(t0);
+  document.getElementById('hdr').innerHTML=`<h1>Casa en Orden</h1><div class="sub">${longDate(t0)[0].toUpperCase()+longDate(t0).slice(1)}</div><button class="chip" data-a="dtype" data-d="${t0}">${TYPES[ty]} · ${S.cfg.budget[ty]} min ✎</button>`;
+  document.getElementById('app').innerHTML=({hoy:vHoy,mapa:vMapa,semana:vSemana,milo:vMilo,ajustes:vAjustes})[tab]();
+}
+function taskRow(t,{done=false,who=null,late=false,showRoom=true,d=today()}={}){
+  const room=showRoom&&t.room!=='milo'?roomName(t.room)+' · ':'';
+  return `<div class="task ${done?'done':''}"><button class="chk" aria-pressed="${done}" aria-label="${done?'Desmarcar':'Marcar hecha'}: ${esc(t.name)}" data-a="${done?'undo':'done'}" data-id="${t.id}" data-d="${d}">${CHECK}</button><div class="tx"><b>${esc(t.name)}${late?'<span class="tag late">atrasada</span>':''}${who==='ayuda'?`<span class="tag help">${esc(S.cfg.helper||'ayuda')}</span>`:''}</b><span>${room}${t.min} min</span></div></div>`;
+}
+function vHoy(){
+  const t0=today(),p=planDays(t0,1)[0],ty=p.type;let h='';
+  const pend=p.items.filter(x=>!x.done),done=p.items.filter(x=>x.done);
+  const deepAny=deepFor(t0),deepPending=deepAny&&!S.deep[deepAny.week]&&t0>=deepAny.date;
+  h+=`<section class="card"><div class="row"><h2 class="grow">Lo de hoy</h2><span class="small mute">${p.used} de ${p.b} min</span></div>`;
+  h+=`<div class="meter ${p.used>p.b?'over':''}"><i style="width:${p.b?Math.min(100,p.used/p.b*100):0}%"></i></div><p class="small mute" style="margin:0 0 6px">${TYPE_HELP[ty]}</p>`;
+  if(deepPending)h+=`<div class="task"><button class="chk" aria-pressed="false" aria-label="Marcar hecha la limpieza profunda" data-a="deep">${CHECK}</button><div class="tx"><b>Limpieza profunda: ${esc(roomName(deepAny.room))}</b><span>${S.cfg.deepMin} min · cuenta como todas sus tareas</span></div></div>`;
+  h+=pend.map(x=>taskRow(x.t,{late:x.late})).join('')+done.map(x=>taskRow(x.t,{done:true,who:x.who})).join('');
+  if(!p.items.length&&!deepPending)h+=`<p class="empty">${ty==='afuera'?'Hoy no estás: la casa te espera tranquila.':'Nada pendiente para hoy. ¡Disfrutá!'}</p>`;
+  h+=`<div class="btns"><button class="btn" data-a="mins">Tengo un rato libre</button><button class="btn ghost" data-a="extra">Marcar algo hecho</button></div></section>`;
+  h+=`<section class="card"><h2>Paseos de Milo</h2><p style="margin:0">Tarde: <b>1 a 1½ horas</b>, todos los días.${ty==='casa'?'<br>Mediodía: <b>45 minutos</b> (hoy estás en casa).':''}</p></section>`;
+  const n=streak(),days=[...Array(7)].map((_,i)=>addDays(t0,i-6)),has=new Set(S.log.map(e=>e.d));
+  h+=`<section class="card"><div class="streak"><div class="n">${n}</div><div><h2 style="margin:0">${n===1?'día':'días'} cuidando la casa</h2><p class="small mute" style="margin:2px 0 0">Tenés un día libre por semana y los días afuera no cuentan: la racha no se corta por eso.</p></div></div><div class="dots">${days.map(d=>`<i class="${has.has(d)?'y':dayType(d)==='afuera'?'f':''}" title="${shortDate(d)}">${DOWS[dow(d)][0].toUpperCase()}</i>`).join('')}</div></section>`;
+  return h;
+}
+function vMapa(){
+  const poly=r=>r.p.map(q=>q.join(',')).join(' ');
+  let s=`<svg class="map" viewBox="38 8 432 518" role="group" aria-label="Plano del departamento"><defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#d6d0c4"/><path d="M0 0v8" stroke="#a9a397" stroke-width="3"/></pattern></defs>`;
+  s+=`<rect class="lift" x="290" y="232" width="63" height="66" rx="3"/><text x="321" y="265" class="s" style="fill:#fff">Ascensor</text>`;
+  for(const r of ROOMS){const f=fresh(r.id),nm=(S.rooms[r.id]&&S.rooms[r.id].name)||r.short||r.name;
+    s+=`<polygon class="rm ${f}" points="${poly(r)}" data-a="room" data-id="${r.id}" role="button" tabindex="0" aria-label="${esc(roomName(r.id))}"/>`;
+    s+=`<text x="${r.l[0]}" y="${r.l[1]}" class="${r.s?'s':''}" ${r.rot?`transform="rotate(-90 ${r.l[0]} ${r.l[1]})"`:''}>${esc(nm)}</text>`;}
+  s+='</svg>';
+  return `<section class="card"><h2>Tu casa hoy</h2><p class="small mute" style="margin:0 0 8px">Tocá un ambiente para ver sus tareas, marcar algo hecho o ponerlo fuera de servicio.</p>${s}<div class="legend"><span><i style="background:#8fd3b6"></i>Al día</span><span><i style="background:#ffd36b"></i>Le toca</span><span><i style="background:#f29a82"></i>Hace rato</span><span><i style="background:#c9c4ba"></i>Fuera de servicio</span></div></section>`;
+}
+function vSemana(){
+  const ps=planDays(today(),7);let h='<section class="card"><h2>Próximos 7 días</h2><p class="small mute" style="margin:0">Se recalcula solo: si algo no lo hiciste pasa a otro día con lugar, y si alguien te ayuda, se saca de la lista. Tocá el tipo de día para cambiarlo.</p>';
+  for(const p of ps){
+    h+=`<div class="day"><h3>${shortDate(p.d)}<button class="dtype ${p.type}" data-a="dtype" data-d="${p.d}">${TYPES[p.type]}</button><small>${p.used} / ${p.b} min</small></h3>`;
+    const items=p.items.filter(x=>!x.done);
+    if(p.deep)h+=`<ul><li><b>Limpieza profunda: ${esc(roomName(p.deep.room))}</b></li></ul>`;
+    h+=items.length?`<ul>${items.map(x=>`<li>${esc(x.t.name)} <span class="mute">· ${x.t.room==='milo'?'Milo':esc(roomName(x.t.room))}</span></li>`).join('')}</ul>`:(p.deep?'':`<p class="small mute" style="margin:4px 0 0">${p.type==='afuera'?'Afuera.':'Libre.'}</p>`);
+    h+='</div>';
+  }
+  const dp=deepFor(today());
+  h+='</section>';
+  if(dp)h+=`<section class="card"><h2>Limpieza profunda de la semana</h2><p style="margin:0">Esta semana le toca a <b>${esc(roomName(dp.room))}</b>, el ${DOWL[dow(dp.date)]}${S.deep[dp.week]?' (ya está hecha ✓)':''}. Cada semana rota a otro ambiente.</p></section>`;
+  return h;
+}
+function vMilo(){
+  const ms=S.tasks.filter(t=>t.room==='milo'&&t.on&&(!t.muda||S.cfg.muda)),t0=today(),dn=new Set(doneOn(t0).map(e=>e.t));
+  let h=`<section class="card"><h2>El rincón de Milo</h2>${ms.map(t=>{const l=S.last[t.id];return taskRow(t,{done:dn.has(t.id),showRoom:false}).replace('</span></div></div>',` · ${freqLabel(t.freq)}${l?' · última: '+(l===t0?'hoy':shortDate(l)):''}</span></div></div>`)}).join('')}</section>`;
+  h+=`<section class="card"><label class="switch"><input type="checkbox" data-a="muda" ${S.cfg.muda?'checked':''}><div><b>Época de muda</b><span>Suma "aspirar pelos de Milo" cada 2 días mientras esté activado.</span></div></label></section>`;
+  h+=`<section class="card"><h2>Paseos</h2><p style="margin:0">Todos los días a la tarde, 1 a 1½ horas. Los días que hacés home office, también 45 minutos al mediodía. Los paseos no se descuentan del tiempo para la casa.</p></section>`;
+  return h;
+}
+function vAjustes(){
+  const c=S.cfg,{load,avail}=weeklyLoad();let h='';
+  h+=`<section class="card"><h2>Tiempo para la casa</h2><p class="small mute" style="margin:0">Minutos por día según dónde estés.</p>`;
+  for(const k of ['oficina','casa','finde'])h+=`<div class="row" style="margin-top:8px"><span class="grow">${TYPES[k]}</span><input type="number" min="0" max="300" step="5" style="width:96px" data-a="budget" data-k="${k}" value="${c.budget[k]}"> min</div>`;
+  h+=`<p class="small" style="margin:12px 0 0">Las tareas piden unos <b>${load} min</b> por semana y tenés <b>${avail} min</b>. ${load<=avail?'Te alcanza.':load<=avail*1.1?'Queda justo: si un día no llegás, algo se corre al siguiente. Las ayudas que marques alivian.':'Va a quedar algo atrasado: subí un poco los minutos, espaciá tareas o apagá las que no hagan falta.'}</p></section>`;
+  h+=`<section class="card"><h2>Días de oficina</h2><p class="small mute" style="margin:0">Tu rotación de tres semanas, como en tu calendario. Esta semana es la <b>${'ABC'[weekIdx(today())]}</b>.</p>`;
+  c.rot.weeks.forEach((w,i)=>{h+=`<label class="f">Semana ${'ABC'[i]}</label><div class="wk">${[1,2,3,4,5].map(d=>`<button data-a="rot" data-w="${i}" data-d="${d}" aria-pressed="${w.includes(d)}">${DOWS[d]}</button>`).join('')}</div>`});
+  h+=`<label class="f" for="anc">Un lunes de una semana A</label><input type="date" id="anc" data-a="anchor" value="${c.rot.anchor}"></section>`;
+  h+=`<section class="card"><h2>Limpieza profunda</h2><label class="f">Qué día</label><div class="wk">${[1,2,3,4,5,6,0].map(d=>`<button data-a="deepday" data-d="${d}" aria-pressed="${c.deepDay===d}">${DOWS[d]}</button>`).join('')}</div><div class="row" style="margin-top:10px"><span class="grow">Duración</span><input type="number" min="15" max="240" step="5" style="width:96px" data-a="deepmin" value="${c.deepMin}"> min</div></section>`;
+  h+=`<section class="card"><h2>Ayuda</h2><label class="f" for="hlp">Nombre de quien te ayuda</label><input type="text" id="hlp" data-a="helper" value="${esc(c.helper)}"></section>`;
+  h+=`<section class="card"><h2>Tareas</h2><p class="small mute" style="margin:0 0 6px">Cada cuánto y cuántos minutos. Destildá las que no quieras.</p>`;
+  const groups=[...ROOMS.map(r=>r.id),'milo'];
+  for(const g of groups){const ts=S.tasks.filter(t=>t.room===g);if(!ts.length)continue;
+    h+=`<h3 style="font-size:15px;margin:14px 0 2px">${esc(g==='milo'?'Milo':roomName(g))}${roomOff(g)?'<span class="tag off">fuera de servicio</span>':''}</h3>`;
+    for(const t of ts)h+=`<div class="edit"><label class="row" style="gap:8px"><input type="checkbox" data-a="ton" data-id="${t.id}" ${t.on?'checked':''} style="width:20px;height:20px;accent-color:var(--g)"><span class="grow small">${esc(t.name)}</span></label><div class="row" style="gap:6px;padding-left:28px"><select data-a="tfreq" data-id="${t.id}" aria-label="Frecuencia de ${esc(t.name)}">${FREQS.map(f=>`<option value="${f}" ${Math.abs(f-t.freq)<.001?'selected':''}>${freqLabel(f)}</option>`).join('')}</select><select data-a="tmin" data-id="${t.id}" aria-label="Minutos de ${esc(t.name)}">${[2,3,5,10,15,20,25,30,45,60].map(m=>`<option ${m===t.min?'selected':''}>${m}</option>`).join('')}</select>${t.custom?`<button class="x" style="width:36px;height:36px" data-a="tdel" data-id="${t.id}" aria-label="Borrar ${esc(t.name)}">✕</button>`:''}</div></div>`;
+  }
+  h+=`<div class="btns"><button class="btn ghost" data-a="tnew">Agregar una tarea</button></div></section>`;
+  h+=`<section class="card"><h2>Copia de seguridad</h2><p class="small mute" style="margin:0">Los datos viven solo en este celular. Copiá el texto y guardalo en algún lado; para recuperarlo, pegalo acá.</p><div class="btns"><button class="btn" data-a="bkcopy">Copiar datos</button><button class="btn ghost" data-a="bkpaste">Pegar datos</button></div></section>`;
+  h+=`<p class="small mute" style="text-align:center">Casa en Orden ${APK_VERSION?'1.'+APK_VERSION:'(web)'}</p>`;
+  return h;
+}
+
+/* ---------- hojas (ventanas de abajo) ---------- */
+function sheet(title,body,onClick){
+  const el=document.createElement('div');el.className='sheetbg';
+  el.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sh"><h2>${esc(title)}</h2><button class="x" data-close aria-label="Cerrar">✕</button></div><div class="sb">${body}</div></div>`;
+  el.addEventListener('click',e=>{if(e.target===el||e.target.closest('[data-close]')){el.remove();render();return}onClick&&onClick(e,el)});
+  el.addEventListener('change',e=>onClick&&onClick(e,el));
+  document.body.appendChild(el);el.querySelector('.x').focus();return el;
+}
+function whoBtns(id){return `<div class="who"><button data-done="${id}" data-who="yo">Yo</button><button class="h" data-done="${id}" data-who="ayuda">${esc(S.cfg.helper||'Ayuda')}</button></div>`}
+function lastTxt(t){const l=S.last[t.id];if(!l)return'nunca';const n=diff(l,today());return n<=0?'hoy':n===1?'ayer':'hace '+n+' días'}
+function roomSheet(id){
+  const body=()=>{const off=roomOff(id),ts=S.tasks.filter(t=>t.room===id&&t.on);
+    return `<label class="switch"><input type="checkbox" data-s="off" ${off?'checked':''}><div><b>Fuera de servicio</b><span>No se generan tareas acá hasta que lo vuelvas a activar.</span></div></label>`+
+    (ts.length?ts.map(t=>`<div class="task"><div class="tx"><b>${esc(t.name)}</b><span>${freqLabel(t.freq)} · ${t.min} min · última: ${lastTxt(t)}</span></div>${off?'':whoBtns(t.id)}</div>`).join(''):'<p class="empty">No tiene tareas. Podés agregarle en Ajustes.</p>')+
+    `<label class="f" for="rn">Nombre</label><input type="text" id="rn" data-s="name" value="${esc(roomName(id))}">`};
+  const el=sheet(roomName(id),body(),(e,el)=>{
+    const t=e.target;
+    if(e.type==='change'&&t.dataset.s==='off'){S.rooms[id]={...S.rooms[id],off:t.checked};save();el.querySelector('.sb').innerHTML=body()}
+    else if(e.type==='change'&&t.dataset.s==='name'){const v=t.value.trim();S.rooms[id]={...S.rooms[id],name:v&&v!==ROOM[id].name?v:undefined};save();el.querySelector('h2').textContent=roomName(id)}
+    else{const b=t.closest('[data-done]');if(b){markDone(b.dataset.done,b.dataset.who);el.querySelector('.sb').innerHTML=body();toast('Anotado. Lo saco del plan.')}}
+  });
+}
+function minsSheet(){
+  let sel=15;
+  const body=()=>{const t0=today(),dn=new Set(doneOn(t0).map(e=>e.t));
+    const c=active().filter(t=>!dn.has(t.id)).map(t=>({t,r:ratio(t,S.last[t.id],t0)})).filter(x=>x.r>=.6).sort((a,b)=>b.r-a.r||a.t.min-b.t.min);
+    let used=0;const pick=[];for(const x of c){if(used+x.t.min<=sel){pick.push(x.t);used+=x.t.min}}
+    return `<p class="small mute" style="margin:0">¿Cuánto tiempo tenés? Te armo un combo con lo que más hace falta.</p><div class="mins">${[5,10,15,20,30,45,60,90].map(m=>`<button data-m="${m}" aria-pressed="${m===sel}">${m}′</button>`).join('')}</div>`+
+      (pick.length?`<h3 style="font-size:16px;margin:16px 0 4px">${pick.length} ${pick.length===1?'tarea':'tareas'} · ${used} min</h3>`+pick.map(t=>`<div class="task"><div class="tx"><b>${esc(t.name)}</b><span>${t.room==='milo'?'Milo':esc(roomName(t.room))} · ${t.min} min</span></div>${whoBtns(t.id)}</div>`).join(''):'<p class="empty">No hay nada que haga falta ahora. ¡Descansá!</p>')};
+  sheet('Tengo un rato',body(),(e,el)=>{
+    const m=e.target.closest('[data-m]'),b=e.target.closest('[data-done]');
+    if(m){sel=+m.dataset.m;el.querySelector('.sb').innerHTML=body()}
+    else if(b){markDone(b.dataset.done,b.dataset.who);el.querySelector('.sb').innerHTML=body();toast('¡Bien ahí!')}
+  });
+}
+function extraSheet(){
+  let q='';
+  const list=()=>{const ts=active().filter(t=>!q||(t.name+' '+roomName(t.room)).toLowerCase().includes(q));
+    return ts.map(t=>`<div class="task"><div class="tx"><b>${esc(t.name)}</b><span>${t.room==='milo'?'Milo':esc(roomName(t.room))} · última: ${lastTxt(t)}</span></div>${whoBtns(t.id)}</div>`).join('')||'<p class="empty">No encontré nada.</p>'};
+  const el=sheet('Marcar algo hecho',`<p class="small mute" style="margin:0 0 8px">Si hiciste algo de más (o te ayudaron), marcalo acá y el plan se recalcula.</p><input type="text" id="q" placeholder="Buscar: baño, aspirar, Milo…" autocomplete="off"><div id="ql">${list()}</div>`,(e,el)=>{
+    const b=e.target.closest('[data-done]');if(b){markDone(b.dataset.done,b.dataset.who);el.querySelector('#ql').innerHTML=list();toast('Anotado. El plan se recalculó.')}});
+  el.querySelector('#q').addEventListener('input',e=>{q=e.target.value.toLowerCase().trim();el.querySelector('#ql').innerHTML=list()});
+}
+function dtypeSheet(d){
+  const body=()=>{const cur=dayType(d),auto=autoType(d);
+    return `<div class="seg">${Object.entries(TYPES).map(([k,v])=>`<button data-k="${k}" aria-pressed="${cur===k}">${v}</button>`).join('')}</div><p class="small mute" style="margin:10px 0 0">${TYPE_HELP[cur]} ${S.days[d]?`Lo cambiaste a mano; según la rotación sería "${TYPES[auto]}".`:'Sale de tu rotación de oficina.'}</p>`+(S.days[d]?'<div class="btns"><button class="btn ghost sm" data-k="auto">Volver a la rotación</button></div>':'')};
+  sheet(longDate(d)[0].toUpperCase()+longDate(d).slice(1),body(),(e,el)=>{const b=e.target.closest('[data-k]');if(!b)return;
+    if(b.dataset.k==='auto'||b.dataset.k===autoType(d))delete S.days[d];else S.days[d]=b.dataset.k;save();el.querySelector('.sb').innerHTML=body()});
+}
+function newTaskSheet(){
+  const opts=[...ROOMS.map(r=>[r.id,roomName(r.id)]),['milo','Milo']];
+  sheet('Nueva tarea',`<label class="f" for="nn">Qué hay que hacer</label><input type="text" id="nn"><label class="f" for="nr">Dónde</label><select id="nr">${opts.map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select><label class="f" for="nf">Cada cuánto</label><select id="nf">${FREQS.map(f=>`<option value="${f}" ${f===7?'selected':''}>${freqLabel(f)}</option>`).join('')}</select><label class="f" for="nm">Minutos</label><select id="nm">${[2,3,5,10,15,20,25,30,45,60].map(m=>`<option ${m===10?'selected':''}>${m}</option>`).join('')}</select><div class="btns"><button class="btn" data-ok>Agregar</button></div>`,(e,el)=>{
+    if(!e.target.closest('[data-ok]'))return;const name=el.querySelector('#nn').value.trim();if(!name){el.querySelector('#nn').focus();return}
+    const room=el.querySelector('#nr').value,freq=+el.querySelector('#nf').value,min=+el.querySelector('#nm').value;
+    const t={id:'c'+Date.now().toString(36),room,name,freq,min,kind:room==='milo'?'milo':'limpieza',on:true,custom:true};
+    S.tasks.push(t);S.last[t.id]=addDays(today(),-dueGap(freq));save();el.remove();render();toast('Tarea agregada.')});
+}
+function backupSheet(mode){
+  const txt=JSON.stringify(S);
+  sheet(mode==='copy'?'Copiar datos':'Pegar datos',mode==='copy'?`<p class="small mute" style="margin:0 0 8px">Ya lo copié. Si no, seleccioná todo el texto.</p><textarea readonly id="bk">${esc(txt)}</textarea>`:`<p class="small mute" style="margin:0 0 8px">Pegá el texto que guardaste. Reemplaza todo lo que hay ahora.</p><textarea id="bk"></textarea><div class="btns"><button class="btn" data-ok>Recuperar</button></div>`,(e,el)=>{
+    if(!e.target.closest('[data-ok]'))return;
+    try{const s=JSON.parse(el.querySelector('#bk').value);if(!s||!s.v||!Array.isArray(s.tasks))throw 0;S=s;save();el.remove();render();toast('Datos recuperados.')}catch(err){toast('Ese texto no parece una copia válida.')}});
+  if(mode==='copy'&&navigator.clipboard)navigator.clipboard.writeText(txt).catch(()=>{});
+}
+let toastT;
+function toast(msg,undo){
+  document.querySelector('.toast')?.remove();clearTimeout(toastT);
+  const el=document.createElement('div');el.className='toast';el.setAttribute('role','status');el.innerHTML=`<span>${esc(msg)}</span>${undo?'<button>Deshacer</button>':''}`;
+  if(undo)el.querySelector('button').onclick=()=>{undo();el.remove();render()};
+  document.body.appendChild(el);toastT=setTimeout(()=>el.remove(),4000);
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener('click',e=>{
+  if(e.target.closest('.sheetbg'))return;
+  const tb=e.target.closest('[data-tab]');if(tb){tab=tb.dataset.tab;render();scrollTo(0,0);return}
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
+  if(a==='done'){markDone(id);render();toast('¡Hecho!',()=>undoDone(id))}
+  else if(a==='undo'){undoDone(id);render()}
+  else if(a==='deep'){const dp=deepFor(today());doDeep(dp,'yo');render();toast('¡Limpieza profunda lista!')}
+  else if(a==='room')roomSheet(id);
+  else if(a==='mins')minsSheet();
+  else if(a==='extra')extraSheet();
+  else if(a==='dtype')dtypeSheet(b.dataset.d);
+  else if(a==='rot'){const w=S.cfg.rot.weeks[+b.dataset.w],d=+b.dataset.d,i=w.indexOf(d);i<0?w.push(d):w.splice(i,1);w.sort();save();render()}
+  else if(a==='deepday'){S.cfg.deepDay=+b.dataset.d;save();render()}
+  else if(a==='tnew')newTaskSheet();
+  else if(a==='tdel'){const i=S.tasks.findIndex(t=>t.id===id);if(i>=0&&confirm('¿Borrar "'+S.tasks[i].name+'"?')){S.tasks.splice(i,1);save();render()}}
+  else if(a==='bkcopy')backupSheet('copy');
+  else if(a==='bkpaste')backupSheet('paste');
+});
+document.addEventListener('keydown',e=>{const b=e.target.closest&&e.target.closest('[data-a=room]');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();roomSheet(b.dataset.id)}});
+document.addEventListener('change',e=>{
+  if(e.target.closest('.sheetbg'))return;
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,t=S.tasks.find(x=>x.id===id);
+  if(a==='budget'){S.cfg.budget[b.dataset.k]=Math.max(0,+b.value||0)}
+  else if(a==='anchor'&&b.value){S.cfg.rot.anchor=monday(b.value)}
+  else if(a==='deepmin'){S.cfg.deepMin=Math.max(15,+b.value||45)}
+  else if(a==='helper'){S.cfg.helper=b.value.trim()||'Ayuda'}
+  else if(a==='muda'){S.cfg.muda=b.checked;if(b.checked){const m=S.tasks.find(x=>x.muda);if(m)S.last[m.id]=addDays(today(),-2)}}
+  else if(a==='ton'&&t){t.on=b.checked}
+  else if(a==='tfreq'&&t){t.freq=+b.value}
+  else if(a==='tmin'&&t){t.min=+b.value}
+  else return;
+  save();render();
+});
+// Al volver a la app en otro día, se redibuja con la fecha nueva.
+let lastDay=today();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&today()!==lastDay){lastDay=today();render()}});
+
+/* ---------- actualizaciones (solo en el APK) ----------
+   El workflow "Armar APK" reemplaza el 0 por el número de versión (1.N) y las
+   comillas vacías por la huella de la parte nativa (todo lo que no es www/).
+   - Si solo cambió la página, baja el index.html nuevo y se recarga sola.
+   - Si cambió la parte nativa, baja el APK y abre el instalador de Android. */
+const APK_VERSION=0;
+const APK_NATIVE='';
+const APK_REPO='alealcorta/casa-en-orden';
+const REL='https://github.com/'+APK_REPO+'/releases/download/ultima-version/';
+const APK_URL=REL+'Casa-en-Orden.apk';
+const isNative=()=>{const C=window.Capacitor;return !!(C&&C.isNativePlatform&&C.isNativePlatform())};
+const CP=()=>(window.Capacitor&&window.Capacitor.Plugins)||{};
+let updChecking=false,updShown=false;
+async function checkUpdate(){
+  if(!isNative()||!APK_VERSION||updShown||updChecking)return;
+  updChecking=true;
+  try{
+    const ctl=new AbortController();setTimeout(()=>ctl.abort(),8000);
+    const r=await fetch('https://api.github.com/repos/'+APK_REPO+'/releases/tags/ultima-version',{headers:{Accept:'application/vnd.github+json'},cache:'no-store',signal:ctl.signal});
+    if(!r.ok)return;
+    const j=await r.json(),txt=(j.name||'')+' '+(j.body||'');
+    const m=/versi[oó]n 1\.(\d+)/i.exec(txt),nm=/nativo ([0-9a-f]+)/i.exec(txt);
+    const nueva=m?+m[1]:0;if(nueva<=APK_VERSION)return;
+    const assets=(j.assets||[]).map(x=>x.name);
+    const web=!!(nm&&APK_NATIVE&&nm[1]===APK_NATIVE&&assets.includes('index.html')&&CP().WebView&&CP().Filesystem);
+    showUpdate(nueva,web);
+  }catch(e){}finally{updChecking=false}
+}
+function showUpdate(n,web){
+  updShown=true;
+  const el=document.createElement('div');el.className='sheetbg';
+  const txt=web?'Se actualiza en unos segundos, sin reinstalar nada.':'Esta trae cambios en la app instalada: la bajo y Android te pide que toques <b>Instalar</b>. Después tocá <b>Abrir</b>.';
+  el.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="updt"><div class="sh"><h2 id="updt">Hay una versión nueva</h2></div><p style="margin:8px 0 0">Tenés la <b>1.${APK_VERSION}</b> y ya salió la <b>1.${n}</b>. ${txt} No perdés ningún dato.</p><p class="small mute" id="updst" style="margin:8px 0 0" aria-live="polite"></p><div class="btns"><button class="btn" data-u="si">Actualizar</button><button class="btn ghost" data-u="no">Ahora no</button></div></div>`;
+  const st=t=>{el.querySelector('#updst').textContent=t};let busy=false;
+  el.addEventListener('click',async e=>{
+    if(busy)return;const b=e.target.closest('[data-u]');if(!b&&e.target!==el)return;
+    if(!b||b.dataset.u==='no'){el.remove();updShown=false;return}
+    busy=true;el.querySelectorAll('button').forEach(x=>x.disabled=true);
+    try{
+      if(web){try{await liveUpdate(n,st)}catch(e1){st('Probando de otra forma…');await apkUpdate(st)}}
+      else await apkUpdate(st);
+      el.remove();updShown=false;
+    }catch(err){st('No se pudo actualizar desde la app. Te abro la descarga en el navegador…');setTimeout(()=>{el.remove();updShown=false;location.href=APK_URL},1500)}
+  });
+  document.body.appendChild(el);el.querySelector('[data-u="si"]').focus();
+}
+async function liveUpdate(n,st){
+  const P=CP(),F=P.Filesystem,dir='web/'+n;
+  st('Bajando la versión nueva…');
+  await F.mkdir({path:dir,directory:'DATA',recursive:true}).catch(()=>{});
+  await F.downloadFile({url:REL+'index.html',path:dir+'/index.html',directory:'DATA'});
+  const html=(await F.readFile({path:dir+'/index.html',directory:'DATA',encoding:'utf8'})).data;
+  if(typeof html!=='string'||!html.includes('const APK_VERSION='+n+';')||!html.includes('</html>'))throw new Error('archivo incompleto');
+  const uri=(await F.getUri({path:dir,directory:'DATA'})).uri;
+  st('Listo, reiniciando…');
+  await P.WebView.setServerBasePath({path:decodeURIComponent(uri.replace(/^file:\/\//,''))});
+  await P.WebView.persistServerBasePath();
+}
+async function apkUpdate(st){
+  const P=CP(),F=P.Filesystem,O=P.FileOpener;if(!F||!O)throw new Error('sin plugins');
+  st('Bajando la actualización…');
+  const h=F.addListener?await F.addListener('progress',p=>{if(p.contentLength)st('Bajando la actualización… '+Math.round(p.bytes*100/p.contentLength)+'%')}):null;
+  try{await F.downloadFile({url:APK_URL,path:'Casa-en-Orden.apk',directory:'CACHE',progress:true})}finally{if(h&&h.remove)h.remove()}
+  const uri=(await F.getUri({path:'Casa-en-Orden.apk',directory:'CACHE'})).uri;
+  st('Abriendo el instalador…');
+  await O.open({filePath:uri,contentType:'application/vnd.android.package-archive'});
+}
+async function updHousekeeping(){
+  const P=CP();if(!isNative()||!P.WebView||!P.Filesystem)return;
+  try{
+    const cur=(await P.WebView.getServerBasePath()).path||'';
+    const live=cur.startsWith('/')&&/\/web\/\d+$/.test(cur);
+    if(live)await P.WebView.persistServerBasePath();
+    const keep=live?cur.split('/').pop():null;
+    const ls=await P.Filesystem.readdir({path:'web',directory:'DATA'}).catch(()=>null);
+    for(const f of (ls&&ls.files)||[]){const nm=typeof f==='string'?f:f.name;if(nm!==keep)await P.Filesystem.rmdir({path:'web/'+nm,directory:'DATA',recursive:true}).catch(()=>{})}
+  }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
+setTimeout(()=>{updHousekeeping();checkUpdate()},1500);
+
+render();
+}
+</script>
+</body>
+</html>
