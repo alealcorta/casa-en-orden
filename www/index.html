@@ -514,15 +514,19 @@ function newTaskSheet(){
 function taskOptSheet(id,d){
   const t=S.tasks.find(x=>x.id===id);if(!t)return;
   const t0=today(),from=d&&d>t0?d:t0;
+  const pinned=!!(S.pin&&(S.pin[from]||[]).includes(id));
+  const unpin=()=>{if(S.pin&&S.pin[from])S.pin[from]=S.pin[from].filter(x=>x!==id)};
   const h=`<p class="small mute" style="margin:0 0 6px">Última vez: ${lastTxt(t)} · ${freqLabel(t.freq)}</p>`+
+   (pinned?`<div class="opt"><h3>La sumé por error</h3><p class="small mute" style="margin:0 0 6px">La saco de la lista ${from===t0?'de hoy':'de ese día'} y queda como estaba antes.</p><button class="btn sm" data-o="unpin">Quitar ${from===t0?'de hoy':'de ese día'}</button></div>`:'')+
    `<div class="opt"><h3>Ya lo hice otro día</h3><p class="small mute" style="margin:0 0 6px">Se anota en esa fecha y la próxima vez se cuenta desde ahí.</p><input type="date" id="od" max="${t0}" value="${addDays(t0,-1)}"><div class="btns"><button class="btn sm" data-o="past" data-who="yo">Lo hice yo</button><button class="btn ghost sm" data-o="past" data-who="ayuda">Lo hizo ${esc(S.cfg.helper||'otra persona')}</button></div></div>`+
    `<div class="opt"><h3>Pasarla a otro día</h3><div class="btns" style="margin-top:4px"><button class="btn ghost sm" data-o="snz" data-to="${addDays(from,1)}">${from===t0?'Mañana':shortDate(addDays(from,1))}</button><button class="btn ghost sm" data-o="snz" data-to="${addDays(from,2)}">${shortDate(addDays(from,2))}</button></div><div class="row" style="margin-top:10px;flex-wrap:nowrap"><input type="date" id="sd" min="${addDays(t0,1)}" value="${addDays(from,3)}"><button class="btn ghost sm" data-o="snz">Pasar</button></div></div>`+
    `<div class="opt"><h3>Esta vez no hace falta</h3><p class="small mute" style="margin:0 0 6px">No cuenta como hecha, pero la cuenta vuelve a empezar desde hoy.</p><button class="btn ghost sm" data-o="skip">Saltear</button></div>`;
   sheet(t.name,h,(e,el)=>{
     if(e.type!=='click')return;const b=e.target.closest('[data-o]');if(!b)return;
+    if(b.dataset.o==='unpin'){unpin();save();el.remove();render();toast('La saqué de la lista.');return}
     if(b.dataset.o==='past'){const v=el.querySelector('#od').value;if(!v||v>t0)return;markDone(id,b.dataset.who,v);if(S.snooze)delete S.snooze[id];save();el.remove();render();toast('Anotado el '+shortDate(v)+'.')}
-    else if(b.dataset.o==='snz'){const v=b.dataset.to||el.querySelector('#sd').value;if(!v||v<=t0)return;S.snooze=S.snooze||{};S.snooze[id]=v;save();el.remove();render();toast('La paso al '+shortDate(v)+'.')}
-    else if(b.dataset.o==='skip'){S.last[id]=t0;if(S.snooze)delete S.snooze[id];save();el.remove();render();toast('Salteada. Vuelve en su próximo turno.')}
+    else if(b.dataset.o==='snz'){const v=b.dataset.to||el.querySelector('#sd').value;if(!v||v<=t0)return;S.snooze=S.snooze||{};S.snooze[id]=v;unpin();save();el.remove();render();toast('La paso al '+shortDate(v)+'.')}
+    else if(b.dataset.o==='skip'){S.last[id]=t0;unpin();if(S.snooze)delete S.snooze[id];save();el.remove();render();toast('Salteada. Vuelve en su próximo turno.')}
   });
 }
 function editTaskSheet(id){
