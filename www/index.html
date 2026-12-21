@@ -195,8 +195,10 @@ function blank(){
   tasks.forEach((t,i)=>{const g=dueGap(t.freq);last[t.id]=addDays(t0,-((i*37+11)%g)-1)});
   return {v:1,created:t0,rooms:{},tasks,last,log:[],days:{},deep:{},
     cfg:{budget:{oficina:20,casa:55,finde:90,afuera:0},
-      // Rotación de oficina de Ale (semanas A, B y C). La semana del lunes 21/12/2026 es la A.
-      rot:{anchor:'2026-12-21',weeks:[[3],[1,4],[2,5]]},
+      // Rotación de oficina de Ale, según su calendario "Oficina":
+      // A = martes y viernes, B = miércoles, C = lunes y jueves.
+      // La semana del lunes 4/1/2027 es una A (la del 21/12/2026 es una B).
+      rot:{anchor:'2027-01-04',weeks:[[2,5],[3],[1,4]]},
       deepDay:6,deepMin:45,helper:'Rodri',muda:false}};
 }
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v)return s}catch(e){}return null}

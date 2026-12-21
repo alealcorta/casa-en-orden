@@ -15,7 +15,7 @@ La app es una página HTML (`www/index.html`) empaquetada como APK de Android co
 - **Racha suave**: cuenta los días que hiciste algo, con un día libre por semana y sin contar los días afuera.
 - **Ajustes**: minutos por tipo de día, rotación de oficina de tres semanas (A, B, C), día de limpieza profunda, nombre de quien ayuda, todas las tareas (frecuencia, minutos, agregar o apagar) y copia de seguridad.
 
-Los días de oficina salen de la rotación cargada en Ajustes (semana A: miércoles; B: lunes y jueves; C: martes y viernes; la semana del 21/12/2026 es A). La app no lee Google Calendar: si un día cambia, se toca el tipo de día y se cambia a mano.
+Los días de oficina salen de la rotación cargada en Ajustes (semana A: martes y viernes; B: miércoles; C: lunes y jueves; la semana del 21/12/2026 es B). La app no lee Google Calendar: si un día cambia, se toca el tipo de día y se cambia a mano.
 
 ## Cómo se arma el APK
 
