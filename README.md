@@ -6,14 +6,14 @@ La app es una página HTML (`www/index.html`) empaquetada como APK de Android co
 
 ## Qué hace
 
-- **Hoy**: las tareas del día, armadas según cuánto tiempo tenés (oficina, en casa, finde o afuera). Lo que no hiciste se pasa solo a otro día con lugar.
-- **Tengo un rato libre**: elegís cuántos minutos tenés y te arma un combo con lo que más hace falta.
+- **Hoy**: las tareas del día, armadas según cuánto podés hacer ese día (oficina, en casa, finde o afuera). No se muestran tiempos: cada tarea es chica, mediana o grande, y las que hace rato no se hacen avisan que pueden llevar más. Lo que no hiciste se pasa solo a otro día con lugar.
+- **Tengo un rato libre**: elegís cuánto tenés ganas de hacer (un ratito, un rato, bastante, mucho) y te arma un combo con lo que más hace falta.
 - **Marcar algo hecho**: si hiciste algo de más, o te ayudaron, lo marcás y el plan se recalcula.
 - **Mapa**: el plano del departamento pintado según hace cuánto que no se atiende cada ambiente (verde, amarillo, rojo). Tocando un ambiente podés ponerlo **fuera de servicio** y deja de generar tareas.
 - **Semana**: los próximos 7 días y la **limpieza profunda** de la semana, que rota de ambiente.
 - **Milo**: peinarlo y cepillarle los dientes 3 veces por semana, lavar su cama, juguetes y comedero, y un interruptor de **época de muda**. Los paseos se muestran pero no restan tiempo.
 - **Racha suave**: cuenta los días que hiciste algo, con un día libre por semana y sin contar los días afuera.
-- **Ajustes**: minutos por tipo de día, rotación de oficina de tres semanas (A, B, C), día de limpieza profunda, nombre de quien ayuda, todas las tareas (frecuencia, minutos, agregar o apagar) y copia de seguridad.
+- **Ajustes**: cuánto hacer por tipo de día, rotación de oficina de tres semanas (A, B, C), día de limpieza profunda, nombre de quien ayuda, todas las tareas (frecuencia, tamaño, agregar o apagar) y copia de seguridad.
 
 Los días de oficina salen de la rotación cargada en Ajustes (semana A: martes y viernes; B: miércoles; C: lunes y jueves; la semana del 21/12/2026 es B). La app no lee Google Calendar: si un día cambia, se toca el tipo de día y se cambia a mano.
 
