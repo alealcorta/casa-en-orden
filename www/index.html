@@ -33,6 +33,7 @@ label.f{display:block;margin:10px 0 4px;font-weight:600;font-size:14px}
 .top h1{font-size:32px;font-weight:800}
 .top .sub{opacity:.85;font-size:15px;margin-top:4px}
 .deco{position:absolute;right:-10px;top:-6px;width:150px;height:150px;opacity:.9;pointer-events:none}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.chips .chip{margin-top:0}
 .chip{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:6px 14px;min-height:36px;font-size:14px;font-weight:700;background:#ffffff22;color:#fff;margin-top:10px}
 nav.bar{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));background:var(--card);border-radius:24px;box-shadow:0 10px 30px -8px rgb(22 80 74/.4);z-index:5;max-width:620px;margin:0 auto}
 nav.bar .in{padding:6px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -228,7 +229,8 @@ function blank(){
       deepDay:6,helper:'Rodri',muda:false}};
 }
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v)return s}catch(e){}return null}
-function save(){localStorage.setItem(KEY,JSON.stringify(S))}
+var tAv=null;
+function save(){localStorage.setItem(KEY,JSON.stringify(S));clearTimeout(tAv);tAv=setTimeout(()=>planAvisos(),800)}
 S=load()||blank();
 // Versiones anteriores guardaban minutos: pasamos a tamaños y carga por día.
 if(!S.cfg.cap){S.cfg.cap={...DEFAULT_CAP};delete S.cfg.budget;delete S.cfg.deepMin}
@@ -268,10 +270,10 @@ function planDays(from,n){
     // a lo que ya tenías (no le sacan lugar al resto).
     for(const id of (S.pin&&S.pin[d])||[]){const t=active().find(x=>x.id===id);if(t&&!have.has(id)){items.push({t,pinned:true});have.add(id);last[id]=d}}
     const dp=deepFor(d);let deep=null;
-    if(dp&&dp.date===d&&!S.deep[dp.week]&&b>0){deep=dp;used+=DEEP_SIZE}
+    if(dp&&dp.date===d&&!S.deep[dp.week]&&b>0&&!(S.visit&&S.visit[d])){deep=dp;used+=DEEP_SIZE}
     const cands=active().filter(t=>!have.has(t.id)&&!(S.snooze&&S.snooze[t.id]>d)&&diff(last[t.id]||'2000-01-01',d)>=dueGap(t.freq))
       .sort((a,c)=>ratio(c,last[c.id],d)-ratio(a,last[a.id],d)||sz(a)-sz(c));
-    for(const t of cands){if(used+sz(t)<=b){items.push({t,late:ratio(t,last[t.id],d)>=1.5});used+=sz(t);last[t.id]=d}}
+    if(!(S.visit&&S.visit[d]))for(const t of cands){if(used+sz(t)<=b){items.push({t,late:ratio(t,last[t.id],d)>=1.5});used+=sz(t);last[t.id]=d}}
     out.push({d,type:dayType(d),b,used,items,deep});
   }
   return out;
@@ -336,7 +338,7 @@ const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 function render(){
   document.getElementById('nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-tab="${k}" ${tab===k?'aria-current="page"':''}>${svgI(k)}${v}</button>`).join('');
   const t0=today(),ty=dayType(t0);
-  document.getElementById('hdr').innerHTML=`<h1>Casa en Orden</h1><div class="sub">${longDate(t0)[0].toUpperCase()+longDate(t0).slice(1)}</div><button class="chip" data-a="dtype" data-d="${t0}">${TYPES[ty]} ✎</button>`;
+  document.getElementById('hdr').innerHTML=`<h1>Casa en Orden</h1><div class="sub">${longDate(t0)[0].toUpperCase()+longDate(t0).slice(1)}</div><div class="chips"><button class="chip" data-a="dtype" data-d="${t0}">${TYPES[ty]} ✎</button><button class="chip" data-a="nopuedo">${ty==='afuera'?'Hoy libre ✓':'Hoy no puedo'}</button><button class="chip" data-a="visitas">${S.visit&&S.visit[t0]?'Vienen visitas ✓':'Vienen visitas'}</button></div>`;
   document.getElementById('app').innerHTML=({hoy:vHoy,mapa:vMapa,semana:vSemana,milo:vMilo,ajustes:vAjustes})[tab]();
 }
 function taskRow(t,{done=false,who=null,late=false,pinned=false,showRoom=true,d=today()}={}){
@@ -347,8 +349,9 @@ function vHoy(){
   const t0=today(),p=planDays(t0,1)[0],ty=p.type;let h='';
   const pend=p.items.filter(x=>!x.done),done=p.items.filter(x=>x.done);
   const deepAny=deepFor(t0),deepPending=deepAny&&!S.deep[deepAny.week]&&t0>=deepAny.date;
+  const visitTxt=S.visit&&S.visit[t0]?`<div class="row" style="padding:10px 12px;border-radius:14px;background:var(--ys);margin:0 0 8px"><span class="grow small"><b>Vienen visitas:</b> hoy solo lo que se ve. Lo demás queda para otro día.</span><button class="btn ghost sm" data-a="visitoff">Plan normal</button></div>`:'';
   h+=`<section class="card"><div class="row"><h2 class="grow">Lo de hoy</h2><span class="small mute">${pend.length?pend.length+(pend.length===1?' pendiente':' pendientes'):''}</span></div>`;
-  h+=`<div class="meter" role="progressbar" aria-label="Avance de hoy" aria-valuenow="${done.length}" aria-valuemax="${p.items.length}"><i style="width:${p.items.length?done.length/p.items.length*100:0}%"></i></div><p class="small mute" style="margin:0 0 6px">${TYPE_HELP[ty]}</p>`;
+  h+=`<div class="meter" role="progressbar" aria-label="Avance de hoy" aria-valuenow="${done.length}" aria-valuemax="${p.items.length}"><i style="width:${p.items.length?done.length/p.items.length*100:0}%"></i></div><p class="small mute" style="margin:0 0 6px">${TYPE_HELP[ty]}</p>${visitTxt}`;
   const reopen=Object.keys(S.reopen||{}).filter(id=>ROOM[id]&&!roomOff(id));
   h+=reopen.map(id=>`<div class="task"><button class="chk" aria-pressed="false" aria-label="Marcar hecha la limpieza a fondo de ${esc(roomName(id))}" data-a="reopen" data-id="${id}">${CHECK}</button><div class="tx"><b>Limpieza a fondo: ${esc(roomName(id))}</b><span>Terminaron los arreglos · antes de volver a usarlo</span></div></div>`).join('');
   if(deepPending)h+=`<div class="task"><button class="chk" aria-pressed="false" aria-label="Marcar hecha la limpieza profunda" data-a="deep">${CHECK}</button><div class="tx"><b>Limpieza profunda: ${esc(roomName(deepAny.room))}</b><span>Cuenta como todas sus tareas</span></div></div>`;
@@ -415,7 +418,9 @@ function vAjustes(){
     h+='</details>';
   }
   h+=`<div class="btns"><button class="btn ghost" data-a="tnew">Agregar una tarea</button></div></section>`;
-  h+=`<section class="card"><h2>Copia de seguridad</h2><p class="small mute" style="margin:0">Los datos viven solo en este celular. Copiá el texto y guardalo en algún lado; para recuperarlo, pegalo acá.</p><div class="btns"><button class="btn" data-a="bkcopy">Copiar datos</button><button class="btn ghost" data-a="bkpaste">Pegar datos</button></div></section>`;
+  const av=AV();
+  h+=`<section class="card"><h2>Aviso diario</h2><label class="switch"><input type="checkbox" data-a="avon" ${av.on?'checked':''}><div><b>Avisarme lo que toca cada día</b><span>Una notificación con las tareas del día. Si ya terminaste, no te avisa.</span></div></label><div class="row"><span class="grow">Hora</span><input type="time" data-a="avt" value="${av.t}" style="width:130px;min-height:44px;padding:8px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg)"></div>${avMsg?`<p class="small" style="margin:10px 0 0;color:var(--r)">${esc(avMsg)}</p>`:''}${isNative()&&!LN()?'<p class="small mute" style="margin:10px 0 0">Para los avisos hace falta instalar la versión nueva de la app: aceptá la actualización cuando te la ofrezca.</p>':''}${!isNative()?'<p class="small mute" style="margin:10px 0 0">Los avisos funcionan en la app instalada en el celu.</p>':''}</section>`;
+  h+=`<section class="card"><h2>Copia de seguridad</h2><p class="small mute" style="margin:0">Los datos viven solo en este celular. Guardá una copia en un archivo (en Drive, por WhatsApp, donde quieras) y abrila en otro celu para pasar todo.</p><div class="btns"><button class="btn" data-a="bkexp">Guardar copia</button><label class="btn ghost" for="bkfile" style="display:inline-flex;align-items:center">Abrir copia</label><input type="file" id="bkfile" accept=".json,application/json,text/plain" style="display:none"></div><div class="btns" style="margin-top:6px"><button class="btn ghost sm" data-a="bkcopy">Copiar como texto</button><button class="btn ghost sm" data-a="bkpaste">Pegar texto</button></div></section>`;
   h+=`<p class="small mute" style="text-align:center">Casa en Orden ${APK_VERSION?'1.'+APK_VERSION:'(web)'}</p>`;
   return h;
 }
@@ -546,12 +551,96 @@ function editTaskSheet(id){
     const l=el.querySelector('#el').value;if(l&&l<=today())S.last[t.id]=l;
     save();el.remove();render();toast('Guardado.')});
 }
+const bkText=()=>JSON.stringify({app:'Casa en Orden',version:1,exported:new Date().toISOString(),data:S});
+function bkParse(t){
+  let o;try{o=JSON.parse(String(t).trim())}catch(e){return null}
+  const d=o&&o.app==='Casa en Orden'&&o.data?o.data:o;
+  return d&&d.v&&Array.isArray(d.tasks)&&d.cfg?d:null;
+}
+function bkApply(d){
+  try{localStorage.setItem(KEY+'-antes-de-recuperar',JSON.stringify(S))}catch(e){}
+  S=d;if(!S.cfg.cap){S.cfg.cap={...DEFAULT_CAP};delete S.cfg.budget;delete S.cfg.deepMin}
+  for(const t of S.tasks)if(!t.size)t.size=sizeFromMin(t.min||10);
+  save();
+}
+async function bkExport(){
+  const txt=bkText(),name='casa-en-orden-'+today()+'.json';
+  if(isNative()){const F=CP().Filesystem,Sh=CP().Share;
+    if(F&&Sh){const r=await F.writeFile({path:name,data:txt,directory:'CACHE',encoding:'utf8'});
+      try{await Sh.share({title:'Copia de Casa en Orden',text:'Copia de Casa en Orden del '+shortDate(today()),files:[r.uri],dialogTitle:'Guardar la copia en…'})}
+      catch(e){if(/cancel/i.test(String(e&&e.message||e)))return;throw e}
+      toast('Listo. Guardala en Drive, en Archivos o mandátela por WhatsApp.');return}
+    backupSheet('copy');toast('Para guardar archivos instalá la actualización. Mientras, copiá el texto.');return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  toast('Listo, se descargó '+name+'.');
+}
 function backupSheet(mode){
-  const txt=JSON.stringify(S);
+  const txt=bkText();
   sheet(mode==='copy'?'Copiar datos':'Pegar datos',mode==='copy'?`<p class="small mute" style="margin:0 0 8px">Ya lo copié. Si no, seleccioná todo el texto.</p><textarea readonly id="bk">${esc(txt)}</textarea>`:`<p class="small mute" style="margin:0 0 8px">Pegá el texto que guardaste. Reemplaza todo lo que hay ahora.</p><textarea id="bk"></textarea><div class="btns"><button class="btn" data-ok>Recuperar</button></div>`,(e,el)=>{
     if(!e.target.closest('[data-ok]'))return;
-    try{const s=JSON.parse(el.querySelector('#bk').value);if(!s||!s.v||!Array.isArray(s.tasks))throw 0;S=s;save();el.remove();render();toast('Datos recuperados.')}catch(err){toast('Ese texto no parece una copia válida.')}});
+    const d=bkParse(el.querySelector('#bk').value);if(!d){toast('Ese texto no parece una copia válida.');return}bkApply(d);el.remove();render();toast('Datos recuperados.')});
   if(mode==='copy'&&navigator.clipboard)navigator.clipboard.writeText(txt).catch(()=>{});
+}
+function noPuedoSheet(){
+  const t0=today(),off=dayType(t0)==='afuera';
+  const h=(off?`<div class="opt" style="border-top:0"><h3>Hoy está libre</h3><p class="small mute" style="margin:0 0 6px">Lo de hoy ya se repartió en los próximos días.</p><button class="btn ghost sm" data-o="back">Mejor sí puedo hoy</button></div>`
+    :`<div class="opt" style="border-top:0"><h3>Solo hoy</h3><p class="small mute" style="margin:0 0 6px">Lo de hoy se reparte en los próximos días. La racha no se corta.</p><button class="btn sm" data-o="hoy">Hoy no puedo</button></div>`)+
+   `<div class="opt"><h3>Varios días (vacaciones)</h3><p class="small mute" style="margin:0 0 6px">Esos días no te toca nada y a la vuelta se reparte de a poco.</p><div class="row" style="flex-wrap:nowrap"><label class="small" for="nh">Hasta</label><input type="date" id="nh" min="${t0}" value="${addDays(t0,6)}"></div><div class="btns"><button class="btn ghost sm" data-o="rango">Marcar desde hoy hasta esa fecha</button></div></div>`;
+  sheet('Hoy no puedo',h,(e,el)=>{
+    if(e.type!=='click')return;const b=e.target.closest('[data-o]');if(!b)return;const o=b.dataset.o;
+    if(o==='hoy'){S.days[t0]='afuera';if(S.pin)delete S.pin[t0];if(S.visit)delete S.visit[t0];save();el.remove();render();toast('Hoy libre. Lo de hoy pasa a los próximos días.')}
+    else if(o==='back'){delete S.days[t0];save();el.remove();render();toast('Volviste al plan de hoy.')}
+    else if(o==='rango'){const to=el.querySelector('#nh').value;if(!to||to<t0)return;for(let d=t0;d<=to;d=addDays(d,1))S.days[d]='afuera';save();el.remove();render();toast('Listo: libre hasta el '+shortDate(to)+'.')}
+  });
+}
+function visitOff(d){const v=S.visit&&S.visit[d];if(Array.isArray(v)&&S.pin&&S.pin[d])S.pin[d]=S.pin[d].filter(id=>!v.includes(id));if(S.visit)delete S.visit[d]}
+const VISIBLE=['living','banio','cocina','palier','pasillo','balcon1'];
+function visitSheet(){
+  const t0=today();let d=t0;
+  const cands=dd=>{const dn=new Set(doneOn(dd).map(e=>e.t));
+    return active().filter(t=>VISIBLE.includes(effRoom(t))&&!dn.has(t.id)).map(t=>({t,r:ratio(t,S.last[t.id],dd)})).filter(x=>x.r>=.3).sort((a,b)=>b.r-a.r).slice(0,7).map(x=>x.t)};
+  let sel=new Set(cands(d).map(t=>t.id));
+  const body=()=>{const cs=cands(d);
+    return `<p class="small mute" style="margin:0 0 8px">Te armo una lista corta con lo que más se nota (living, baño social, cocina y la entrada). El resto queda para otro día.</p><div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button data-day="${t0}" aria-pressed="${d===t0}">Hoy</button><button data-day="${addDays(t0,1)}" aria-pressed="${d!==t0}">Mañana</button></div>`+
+    (S.visit&&S.visit[d]?`<p class="small" style="margin:12px 0 0">Ya está armado para ese día.</p><div class="btns"><button class="btn ghost sm" data-off>Volver al plan normal</button></div>`:
+    (cs.length?cs.map(t=>`<label class="trow"><input type="checkbox" data-sel="${t.id}" ${sel.has(t.id)?'checked':''}><div class="grow"><b>${esc(t.name)}</b><span>${esc(roomName(effRoom(t)))} · última: ${lastTxt(t)}</span></div></label>`).join('')+`<div class="btns"><button class="btn" data-ok>Armar ${d===t0?'mi día':'mañana'} así</button></div>`:'<p class="empty">Todo lo que se ve está al día. ¡Que vengan!</p>'))};
+  sheet('Vienen visitas',body(),(e,el)=>{
+    const t=e.target;
+    if(e.type==='change'&&t.dataset.sel){t.checked?sel.add(t.dataset.sel):sel.delete(t.dataset.sel);return}
+    if(e.type!=='click')return;
+    const dy=t.closest('[data-day]');if(dy){d=dy.dataset.day;sel=new Set(cands(d).map(x=>x.id));el.querySelector('.sb').innerHTML=body();return}
+    if(t.closest('[data-off]')){visitOff(d);save();el.querySelector('.sb').innerHTML=body();render();return}
+    if(t.closest('[data-ok]')){if(!sel.size)return;S.visit={...(S.visit||{})};for(const k of Object.keys(S.visit))if(k<t0)delete S.visit[k];S.visit[d]=[...sel];
+      S.pin=S.pin||{};S.pin[d]=[...new Set([...(S.pin[d]||[]),...sel])];if(dayType(d)==='afuera')delete S.days[d];
+      save();el.remove();render();toast(d===t0?'Listo: hoy solo lo que se ve.':'Listo: mañana solo lo que se ve.')}
+  });
+}
+/* ---------- aviso diario (solo en el APK, con @capacitor/local-notifications) ----------
+   Se reprograma cada vez que se guarda algo o se abre la app: ids 300–306, uno
+   por día durante 7 días, solo los días con algo pendiente. */
+const LN=()=>isNative()&&CP().LocalNotifications||null;
+const AV=()=>{S.cfg.aviso=Object.assign({on:false,t:'09:00'},S.cfg.aviso);return S.cfg.aviso};
+let avMsg='';
+async function askAvisos(){const n=LN();if(!n)return;
+  try{let p=await n.checkPermissions();if(p.display!=='granted')p=await n.requestPermissions();
+    if(p.display!=='granted'){avMsg='Las notificaciones están desactivadas. Activalas para Casa en Orden en los ajustes del celu.';AV().on=false;save();render();return}
+    avMsg='';planAvisos()}catch(e){avMsg='No se pudo activar el aviso.';render()}}
+async function planAvisos(){
+  const n=LN();if(!n)return;
+  try{
+    const ids=[300,301,302,303,304,305,306];
+    await n.cancel({notifications:ids.map(id=>({id}))}).catch(()=>{});
+    const av=AV();if(!av.on)return;
+    const p=await n.checkPermissions();if(p.display!=='granted')return;
+    const [hh,mm]=av.t.split(':').map(Number),now=Date.now(),list=[];
+    planDays(today(),7).forEach((pl,i)=>{
+      const pend=pl.items.filter(x=>!x.done).map(x=>x.t.name);if(pl.deep)pend.unshift('Limpieza profunda: '+roomName(pl.deep.room));
+      if(!pend.length)return;
+      const dt=parse(pl.d);dt.setHours(hh||0,mm||0,0,0);if(dt.getTime()<=now)return;
+      list.push({id:ids[i],title:pend.length===1?'Hoy te toca 1 tarea':'Hoy te tocan '+pend.length+' tareas',body:pend.slice(0,3).join(', ')+(pend.length>3?' y '+(pend.length-3)+' más':'')+'.',smallIcon:'ic_stat_casa',schedule:{at:dt,allowWhileIdle:true}});
+    });
+    if(list.length)await n.schedule({notifications:list});
+  }catch(e){}
 }
 let toastT;
 function toast(msg,undo){
@@ -582,17 +671,25 @@ document.addEventListener('click',e=>{
   else if(a==='tedit')editTaskSheet(id);
   else if(a==='topt')taskOptSheet(id,b.dataset.d);
   else if(a==='bkcopy')backupSheet('copy');
+  else if(a==='bkexp')bkExport().catch(()=>toast('No se pudo guardar la copia.'));
+  else if(a==='nopuedo')noPuedoSheet();
+  else if(a==='visitas')visitSheet();
+  else if(a==='visitoff'){visitOff(today());save();render();toast('Volviste al plan normal.')}
   else if(a==='bkpaste')backupSheet('paste');
 });
 document.addEventListener('keydown',e=>{const b=e.target.closest&&e.target.closest('[data-a=room]');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();roomSheet(b.dataset.id)}});
 document.addEventListener('change',e=>{
   if(e.target.closest('.sheetbg'))return;
+  if(e.target.id==='bkfile'){const f=e.target.files&&e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const d=bkParse(rd.result);if(!d){toast('Ese archivo no parece una copia de Casa en Orden.');return}
+    if(!confirm('¿Reemplazar todo lo de este celu por la copia?'))return;bkApply(d);render();toast('Datos recuperados.')};rd.readAsText(f);e.target.value='';return}
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,t=S.tasks.find(x=>x.id===id);
   if(a==='cap'){S.cfg.cap[b.dataset.k]=+b.value||0}
   else if(a==='anchor'&&b.value){S.cfg.rot.anchor=monday(b.value)}
   else if(a==='helper'){S.cfg.helper=b.value.trim()||'Ayuda'}
   else if(a==='muda'){S.cfg.muda=b.checked;if(b.checked){const m=S.tasks.find(x=>x.muda);if(m)S.last[m.id]=addDays(today(),-2)}}
   else if(a==='ton'&&t){t.on=b.checked}
+  else if(a==='avon'){const av=AV();av.on=b.checked;avMsg='';if(b.checked)askAvisos()}
+  else if(a==='avt'&&b.value){AV().t=b.value}
   else if(a==='tfreq'&&t){t.freq=+b.value}
   else if(a==='tsize'&&t){t.size=+b.value}
   else return;
@@ -680,8 +777,8 @@ async function updHousekeeping(){
     for(const f of (ls&&ls.files)||[]){const nm=typeof f==='string'?f:f.name;if(nm!==keep)await P.Filesystem.rmdir({path:'web/'+nm,directory:'DATA',recursive:true}).catch(()=>{})}
   }catch(e){}
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
-setTimeout(()=>{updHousekeeping();checkUpdate()},1500);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checkUpdate();planAvisos()}});
+setTimeout(()=>{updHousekeeping();checkUpdate();planAvisos()},1500);
 
 render();
 }

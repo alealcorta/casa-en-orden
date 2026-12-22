@@ -8,6 +8,9 @@ La app es una página HTML (`www/index.html`) empaquetada como APK de Android co
 
 - **Hoy**: las tareas del día, armadas según cuánto podés hacer ese día (oficina, en casa, finde o afuera). No se muestran tiempos: cada tarea es chica, mediana o grande, y las que hace rato no se hacen avisan que pueden llevar más. Lo que no hiciste se pasa solo a otro día con lugar.
 - **＋ Agregar tarea**: sumás una tarea a la lista de hoy, o anotás algo que hiciste (vos o quien te ayuda) aunque no te tocara, y el plan se recalcula.
+- **Hoy no puedo**: con un toque, lo de hoy se reparte en los próximos días. También sirve para marcar varios días afuera (vacaciones).
+- **Vienen visitas**: arma una lista corta con lo que más se nota (living, baño social, cocina y la entrada) para hoy o mañana, y deja el resto para otro día.
+- **Aviso diario**: una notificación a la hora que elijas con lo que toca ese día; si ya terminaste, no avisa. Se activa en Ajustes (Android pide permiso para notificaciones).
 - **Mapa**: el plano del departamento pintado según hace cuánto que no se atiende cada ambiente (verde, amarillo, rojo). Tocando un ambiente podés ponerlo **fuera de servicio** y deja de generar tareas.
 - **Semana**: los próximos 7 días y la **limpieza profunda** de la semana, que rota de ambiente.
 - **Milo**: peinarlo y cepillarle los dientes 3 veces por semana, lavar su cama, juguetes y comedero, y un interruptor de **época de muda**. Los paseos se muestran pero no restan tiempo.
@@ -41,7 +44,7 @@ Android solo instala una versión nueva encima de la anterior si las dos tienen 
 
 ## Datos
 
-Se guardan solo en el celular. En **Ajustes → Copia de seguridad** podés copiarlos como texto y recuperarlos después. Si desinstalás la app, se borran.
+Se guardan solo en el celular. En **Ajustes → Copia de seguridad** podés guardar una copia en un archivo (Drive, WhatsApp, Archivos) y abrirla en otro celu, o copiarla como texto. Si desinstalás la app, se borran.
 
 ## Ícono
 
