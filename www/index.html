@@ -93,6 +93,14 @@ nav.bar button[aria-current=page] i{background:var(--y);color:#16403b}
 .day.hoy{box-shadow:inset 0 0 0 2px var(--g)}
 
 
+.day .rh h3{flex:1;min-width:0}
+.day .rh:last-child{margin-bottom:0}
+.day .rh:has(+ul[hidden]){margin-bottom:0}
+.dh{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
+.dt small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
+button.dh::after{content:"";flex:none;width:8px;height:8px;border-right:2.5px solid var(--mute);border-bottom:2.5px solid var(--mute);transform:rotate(45deg);margin:-4px 0 0 4px;transition:transform .15s}
+.dh[aria-expanded=true]::after{transform:rotate(-135deg);margin-top:4px}
+.day li.ok>b{font-weight:400;color:var(--mute)}
 .day ul{list-style:none;margin:0;padding:0 0 0 56px}
 .day li+li{border-top:1px solid var(--line)}
 .day li>.lnk,.day li>b{display:block;width:100%;min-height:44px;padding:7px 0;font-size:15px;line-height:1.35}
@@ -338,7 +346,7 @@ function doReopen(id,who){
 function resetAll(){
   try{localStorage.removeItem(KEY+'-antes-de-recuperar')}catch(e){}
   S=blank();for(const t of S.tasks)if(!t.size)t.size=sizeFromMin(t.min||10);
-  openGroups.clear();avMsg='';save();
+  openGroups.clear();dayOpen.clear();avMsg='';save();
 }
 // seed guarda las fechas inventadas del reparto inicial, para no mostrarlas como reales.
 const isSeed=id=>!!(S.seed&&S.seed[id]&&S.seed[id]===S.last[id]);
@@ -360,7 +368,7 @@ function weeklyLoad(){
 }
 
 /* ---------- interfaz ---------- */
-let tab='hoy';const openGroups=new Set();
+let tab='hoy';const openGroups=new Set(),dayOpen=new Map(); // en Semana, hoy arranca abierto y el resto achicado
 document.addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('grp')){d.open?openGroups.add(d.dataset.g):openGroups.delete(d.dataset.g)}},true);
 const ICONS={
  hoy:'<path d="M5 12l5 5L20 7"/>',
@@ -436,11 +444,17 @@ function vMapa(){
   return `<section class="card"><h2>Tu casa hoy</h2><p class="small mute" style="margin:0 0 8px">Tocá un ambiente para ver sus tareas, marcar algo hecho o ponerlo fuera de servicio.</p>${s}<div class="legend"><span><i style="background:var(--ok)"></i>Al día</span><span><i style="background:var(--meh)"></i>Le toca</span><span><i style="background:var(--bad)"></i>Hace rato</span><span><i style="background:var(--mov)"></i>En obra</span><span><i style="background:var(--off)"></i>Fuera de servicio</span></div></section>`;
 }
 function vSemana(){
-  const t0=today(),ps=planDays(t0,7);let h='<section class="hd"><h2>Próximos 7 días</h2><p class="small mute">Se acomoda solo si algo queda sin hacer o si alguien te ayuda. Tocá una tarea para pasarla a otro día.</p></section>';
+  const t0=today(),ps=planDays(t0,7);let h='<section class="hd"><h2>Próximos 7 días</h2><p class="small mute">Se acomoda solo si algo queda sin hacer o si alguien te ayuda. Tocá un día para verlo y una tarea para pasarla a otro día.</p></section>';
   for(const p of ps){
-    const items=p.items.filter(x=>!x.done),n=items.length+(p.deep?1:0),dt=parse(p.d);
-    h+=`<section class="card day ${p.d===t0?'hoy':''}"><div class="rh"><div class="date">${DOWS[dt.getDay()]}<b>${dt.getDate()}</b></div><h3>${p.d===t0?'Hoy':n?n+(n===1?' tarea':' tareas'):p.type==='afuera'?'Afuera':'Libre'}</h3><button class="dtype ${p.type}" data-a="dtype" data-d="${p.d}" aria-label="Cambiar tipo de día: ${TYPES[p.type]}">${TYPES[p.type]}</button></div>`;
-    if(n)h+=`<ul>${p.deep?`<li><b>Limpieza profunda<small>${esc(roomName(p.deep.room))}</small></b></li>`:''}${items.map(x=>`<li><button class="lnk" data-a="topt" data-id="${x.t.id}" data-d="${p.d}">${esc(x.t.name)}<small>${esc(roomName(effRoom(x.t)))}</small></button></li>`).join('')}</ul>`;
+    const hoy=p.d===t0,items=p.items.filter(x=>!x.done),done=p.items.filter(x=>x.done),dt=parse(p.d),wk=monday(p.d);
+    const deepDone=hoy&&S.deep[wk]===t0?deepFor(t0):null;
+    const n=items.length+(p.deep?1:0),nd=done.length+(deepDone?1:0),open=dayOpen.has(p.d)?dayOpen.get(p.d):hoy;
+    const cuenta=n?n+(hoy?(n===1?' pendiente':' pendientes'):(n===1?' tarea':' tareas')):nd?'Todo listo':p.type==='afuera'?'Afuera':'Libre';
+    const txt=hoy?`Hoy<small>${cuenta}${n&&nd?` · ${nd} ${nd===1?'hecha':'hechas'}`:''}</small>`:cuenta;
+    const date=`<span class="date">${DOWS[dt.getDay()]}<b>${dt.getDate()}</b></span>`;
+    h+=`<section class="card day ${hoy?'hoy':''}"><div class="rh"><h3>${n+nd?`<button class="dh" data-a="dayfold" data-d="${p.d}" aria-expanded="${open}">${date}<span class="dt">${txt}</span></button>`:`<span class="dh">${date}<span class="dt">${txt}</span></span>`}</h3><button class="dtype ${p.type}" data-a="dtype" data-d="${p.d}" aria-label="Cambiar tipo de día: ${TYPES[p.type]}">${TYPES[p.type]}</button></div>`;
+    const deepLi=(id,c)=>`<li${c}><b>${c?'<s>Limpieza profunda</s>':'Limpieza profunda'}<small>${esc(roomName(id))}${c?' · hecha':''}</small></b></li>`;
+    if(n+nd)h+=`<ul ${open?'':'hidden'}>${p.deep?deepLi(p.deep.room,''):''}${items.map(x=>`<li><button class="lnk" data-a="topt" data-id="${x.t.id}" data-d="${p.d}">${esc(x.t.name)}<small>${esc(roomName(effRoom(x.t)))}</small></button></li>`).join('')}${deepDone?deepLi(deepDone.room,' class="ok"'):''}${done.map(x=>`<li class="ok"><b><s>${esc(x.t.name)}</s><small>${esc(roomName(effRoom(x.t)))} · hecha</small></b></li>`).join('')}</ul>`;
     h+='</section>';
   }
   const dp=deepFor(t0);
@@ -730,6 +744,7 @@ document.addEventListener('click',e=>{
   else if(a==='mins')minsSheet();
   else if(a==='extra')extraSheet();
   else if(a==='dtype')dtypeSheet(b.dataset.d);
+  else if(a==='dayfold'){const o=b.getAttribute('aria-expanded')!=='true';dayOpen.set(b.dataset.d,o);b.setAttribute('aria-expanded',o);b.closest('.day').querySelector('ul').hidden=!o}
   else if(a==='day')daySheet(b.dataset.d);
   else if(a==='rot'){const w=S.cfg.rot.weeks[+b.dataset.w],d=+b.dataset.d,i=w.indexOf(d);i<0?w.push(d):w.splice(i,1);w.sort();save();render()}
   else if(a==='deepday'){S.cfg.deepDay=+b.dataset.d;save();render()}
