@@ -419,7 +419,7 @@ function vAjustes(){
   }
   h+=`<div class="btns"><button class="btn ghost" data-a="tnew">Agregar una tarea</button></div></section>`;
   const av=AV();
-  h+=`<section class="card"><h2>Aviso diario</h2><label class="switch"><input type="checkbox" data-a="avon" ${av.on?'checked':''}><div><b>Avisarme lo que toca cada día</b><span>Una notificación con las tareas del día. Si ya terminaste, no te avisa.</span></div></label><div class="row"><span class="grow">Hora</span><input type="time" data-a="avt" value="${av.t}" style="width:130px;min-height:44px;padding:8px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg)"></div>${avMsg?`<p class="small" style="margin:10px 0 0;color:var(--r)">${esc(avMsg)}</p>`:''}${isNative()&&!LN()?'<p class="small mute" style="margin:10px 0 0">Para los avisos hace falta instalar la versión nueva de la app: aceptá la actualización cuando te la ofrezca.</p>':''}${!isNative()?'<p class="small mute" style="margin:10px 0 0">Los avisos funcionan en la app instalada en el celu.</p>':''}</section>`;
+  h+=`<section class="card"><h2>Aviso diario</h2><label class="switch"><input type="checkbox" data-a="avon" ${av.on?'checked':''}><div><b>Avisarme lo que toca cada día</b><span>Una notificación con las tareas del día. Si ya terminaste, no te avisa.</span></div></label>${av.on?`<p class="small mute" style="margin:4px 0 6px">Elegí qué días y a qué hora.</p>${[1,2,3,4,5,6,0].map(w=>{const v=av.days[w];return `<div class="row" style="margin:4px 0;flex-wrap:nowrap"><label class="row grow" style="gap:10px;flex-wrap:nowrap"><input type="checkbox" data-a="avday" data-w="${w}" ${v?'checked':''} style="width:22px;height:22px;accent-color:var(--g)"><span>${DOWL[w][0].toUpperCase()+DOWL[w].slice(1)}</span></label><input type="time" data-a="avtime" data-w="${w}" value="${v||''}" ${v?'':'disabled'} aria-label="Hora del ${DOWL[w]}" style="width:130px;min-height:44px;padding:8px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);${v?'':'opacity:.4'}"></div>`}).join('')}`:''}${avMsg?`<p class="small" style="margin:10px 0 0;color:var(--r)">${esc(avMsg)}</p>`:''}${isNative()&&!LN()?'<p class="small mute" style="margin:10px 0 0">Para los avisos hace falta instalar la versión nueva de la app: aceptá la actualización cuando te la ofrezca.</p>':''}${!isNative()?'<p class="small mute" style="margin:10px 0 0">Los avisos funcionan en la app instalada en el celu.</p>':''}</section>`;
   h+=`<section class="card"><h2>Copia de seguridad</h2><p class="small mute" style="margin:0">Los datos viven solo en este celular. Guardá una copia en un archivo (en Drive, por WhatsApp, donde quieras) y abrila en otro celu para pasar todo.</p><div class="btns"><button class="btn" data-a="bkexp">Guardar copia</button><label class="btn ghost" for="bkfile" style="display:inline-flex;align-items:center">Abrir copia</label><input type="file" id="bkfile" accept=".json,application/json,text/plain" style="display:none"></div><div class="btns" style="margin-top:6px"><button class="btn ghost sm" data-a="bkcopy">Copiar como texto</button><button class="btn ghost sm" data-a="bkpaste">Pegar texto</button></div></section>`;
   h+=`<p class="small mute" style="text-align:center">Casa en Orden ${APK_VERSION?'1.'+APK_VERSION:'(web)'}</p>`;
   return h;
@@ -619,7 +619,9 @@ function visitSheet(){
    Se reprograma cada vez que se guarda algo o se abre la app: ids 300–306, uno
    por día durante 7 días, solo los días con algo pendiente. */
 const LN=()=>isNative()&&CP().LocalNotifications||null;
-const AV=()=>{S.cfg.aviso=Object.assign({on:false,t:'09:00'},S.cfg.aviso);return S.cfg.aviso};
+// days: hora por día de la semana (0 = domingo); null = ese día no avisa.
+const AV=()=>{const a=S.cfg.aviso=Object.assign({on:false,t:'09:00'},S.cfg.aviso);
+  if(!a.days){a.days={};for(let w=0;w<7;w++)a.days[w]=w===0||w===6?'10:00':a.t}return a};
 let avMsg='';
 async function askAvisos(){const n=LN();if(!n)return;
   try{let p=await n.checkPermissions();if(p.display!=='granted')p=await n.requestPermissions();
@@ -632,8 +634,9 @@ async function planAvisos(){
     await n.cancel({notifications:ids.map(id=>({id}))}).catch(()=>{});
     const av=AV();if(!av.on)return;
     const p=await n.checkPermissions();if(p.display!=='granted')return;
-    const [hh,mm]=av.t.split(':').map(Number),now=Date.now(),list=[];
+    const now=Date.now(),list=[];
     planDays(today(),7).forEach((pl,i)=>{
+      const at=av.days[dow(pl.d)];if(!at)return;const [hh,mm]=at.split(':').map(Number);
       const pend=pl.items.filter(x=>!x.done).map(x=>x.t.name);if(pl.deep)pend.unshift('Limpieza profunda: '+roomName(pl.deep.room));
       if(!pend.length)return;
       const dt=parse(pl.d);dt.setHours(hh||0,mm||0,0,0);if(dt.getTime()<=now)return;
@@ -689,7 +692,8 @@ document.addEventListener('change',e=>{
   else if(a==='muda'){S.cfg.muda=b.checked;if(b.checked){const m=S.tasks.find(x=>x.muda);if(m)S.last[m.id]=addDays(today(),-2)}}
   else if(a==='ton'&&t){t.on=b.checked}
   else if(a==='avon'){const av=AV();av.on=b.checked;avMsg='';if(b.checked)askAvisos()}
-  else if(a==='avt'&&b.value){AV().t=b.value}
+  else if(a==='avday'){const av=AV(),w=+b.dataset.w;av.days[w]=b.checked?(av.last||av.t||'09:00'):null}
+  else if(a==='avtime'&&b.value){const av=AV();av.days[+b.dataset.w]=b.value;av.last=b.value}
   else if(a==='tfreq'&&t){t.freq=+b.value}
   else if(a==='tsize'&&t){t.size=+b.value}
   else return;
