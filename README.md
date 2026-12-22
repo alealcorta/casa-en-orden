@@ -15,7 +15,7 @@ La app es una página HTML (`www/index.html`) empaquetada como APK de Android co
 - **Semana**: los próximos 7 días y la **limpieza profunda** de la semana, que rota de ambiente.
 - **Milo**: peinarlo y cepillarle los dientes 3 veces por semana, lavar su cama, juguetes y comedero, y un interruptor de **época de muda**. Los paseos se muestran pero no restan tiempo.
 - **Racha suave**: cuenta los días que hiciste algo, con un día libre por semana y sin contar los días afuera.
-- **Ajustes**: cuánto hacer por tipo de día, rotación de oficina de tres semanas (A, B, C), día de limpieza profunda, nombre de quien ayuda, todas las tareas (frecuencia, tamaño, agregar o apagar) y copia de seguridad.
+- **Ajustes**: cuánto hacer por tipo de día, rotación de oficina de tres semanas (A, B, C), día de limpieza profunda, nombre de quien ayuda, todas las tareas (frecuencia, tamaño, agregar o apagar), copia de seguridad y **Empezar de cero**, que borra todo (lo hecho, las tareas propias y los ajustes) y deja la app como recién instalada.
 
 Los días de oficina salen de la rotación cargada en Ajustes (semana A: martes y viernes; B: miércoles; C: lunes y jueves; la semana del 21/12/2026 es B). La app no lee Google Calendar: si un día cambia, se toca el tipo de día y se cambia a mano.
 
