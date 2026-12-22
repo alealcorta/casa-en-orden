@@ -10,9 +10,8 @@
 /* VOICE: tranquila y amable, como una amiga ordenada que no te reta
    IDEA: la casa vista desde arriba, que se va "pintando" de verde a medida que la atendés
    COLOUR and TYPE: verde petróleo, menta y amarillo destello sobre arena; Outfit + Plus Jakarta Sans
-   LAYOUT: una columna de 640px; las tareas se agrupan por ambiente y la barra de abajo cierra la pantalla con el mismo verde de la cabecera
-   DETALLE: el destello de la cabecera es el avance del día: se prende uno por cada tarea hecha */
-:root{color-scheme:light dark;--bg:light-dark(#edf4f1,#0a1c1a);--card:light-dark(#fff,#12302c);--in:light-dark(#edf4f1,#0c2421);--ink:light-dark(#17302c,#eef7f4);--mute:light-dark(#566b66,#a3beb7);--line:light-dark(#dce8e3,#21443e);--edge:light-dark(#9dbab2,#4d7a71);--g:light-dark(#187a68,#5fdcbf);--ong:light-dark(#fff,#06251f);--gs:light-dark(#d9efe8,#1d453e);--ok:light-dark(#a9dcc8,#2a6257);--okt:light-dark(#17302c,#e2f5ef);--meh:light-dark(#ffd36b,#f3c451);--bad:light-dark(#f29a82,#f08f75);--mov:light-dark(#c9b8ee,#bba8e8);--off:light-dark(#d3dad7,#34504a);--gb:#16504a;--y:#ffc94d;--star:light-dark(#e5a400,#ffc94d);--ys:light-dark(#fff4d6,#3a3218);--r:light-dark(#b8452a,#ffa58d);--rs:light-dark(#fde5dd,#40231c);--sh:0 1px 3px rgb(10 50 45/.1)}
+   LAYOUT: una columna de 640px; las tareas se agrupan por ambiente y la barra de abajo cierra la pantalla con el mismo verde de la cabecera */
+:root{color-scheme:light dark;--bg:light-dark(#edf4f1,#0a1c1a);--card:light-dark(#fff,#12302c);--in:light-dark(#edf4f1,#0c2421);--ink:light-dark(#17302c,#eef7f4);--mute:light-dark(#566b66,#a3beb7);--line:light-dark(#dce8e3,#21443e);--edge:light-dark(#9dbab2,#4d7a71);--g:light-dark(#187a68,#5fdcbf);--ong:light-dark(#fff,#06251f);--gs:light-dark(#d9efe8,#1d453e);--ok:light-dark(#a9dcc8,#2a6257);--okt:light-dark(#17302c,#e2f5ef);--meh:light-dark(#ffd36b,#f3c451);--bad:light-dark(#f29a82,#f08f75);--mov:light-dark(#c9b8ee,#bba8e8);--off:light-dark(#d3dad7,#34504a);--gb:#16504a;--y:#ffc94d;--ys:light-dark(#fff4d6,#3a3218);--r:light-dark(#b8452a,#ffa58d);--rs:light-dark(#fde5dd,#40231c);--sh:0 1px 3px rgb(10 50 45/.1)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
 h1,h2,h3{font-family:Outfit,system-ui,sans-serif;font-weight:700;letter-spacing:-.01em;line-height:1.15;margin:0;text-wrap:balance}
@@ -58,11 +57,8 @@ nav.bar button[aria-current=page] i{background:var(--y);color:#16403b}
 .hd{padding:20px 2px 2px}
 .hd h2{font-size:26px}.hd .row{align-items:baseline}
 .hd p{margin:6px 0 0}
-.stars{display:flex;gap:4px;margin:12px 0 0}
-.stars svg{flex:0 1 30px;height:30px;fill:none;stroke:var(--edge);stroke-width:1.6;stroke-linejoin:round}
-.stars svg.on{fill:var(--star);stroke:var(--star)}
-.stars svg.pop{animation:pop .45s cubic-bezier(.2,.8,.3,1)}
-@keyframes pop{0%{transform:scale(.3) rotate(-60deg)}60%{transform:scale(1.25)}100%{transform:none}}
+.meter{height:10px;border-radius:999px;background:var(--line);overflow:hidden;margin:12px 0 0}
+.meter i{display:block;height:100%;background:var(--g);border-radius:999px;transition:width .3s}
 .room{padding:12px 18px 6px;margin:10px 0}
 .rh{display:flex;align-items:center;gap:12px;margin-bottom:2px}
 .rh h2,.rh h3{font-size:18px;margin:0;flex:1}
@@ -379,8 +375,6 @@ const RI={
 // [ícono, color del ambiente]
 const RK=id=>id==='milo'?['milo','light-dark(#b0486b,#ff9fbb)']:/^banio/.test(id)?['banio','light-dark(#1f6fa3,#7fc8f5)']:/^hab|principal/.test(id)?['dorm','light-dark(#6a4fb0,#c3b0ff)']:/^placard/.test(id)?['placard','light-dark(#6a4fb0,#c3b0ff)']:/^balcon/.test(id)?['balcon','light-dark(#4c7a1f,#b4dd7f)']:/^pa/.test(id)?['pasillo','light-dark(#187a68,#5fdcbf)']:id==='cocina'?['cocina','light-dark(#a85a10,#ffb870)']:id==='lavadero'?['lavadero','light-dark(#1f6fa3,#7fc8f5)']:[id,'light-dark(#187a68,#5fdcbf)'];
 const roomIc=id=>{const [k,c]=RK(id);return `<span class="ic" style="--c:${c}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RI[k]||RI.pasillo}</svg></span>`};
-const STAR=(on,pop)=>`<svg viewBox="0 0 24 24" class="${on?'on':''}${pop?' pop':''}"><path d="M12 1.500q2 8.500 10.500 10.500q-8.500 2-10.500 10.500q-2-8.500-10.500-10.500q8.500-2 10.500-10.500Z"/></svg>`;
-let justDone=false; // para animar el destello recién ganado
 const svgI=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
 const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
 
@@ -401,8 +395,7 @@ function vHoy(){
   const visitTxt=S.visit&&S.visit[t0]?`<div class="row note" style="background:var(--ys)"><span class="grow small"><b>Vienen visitas:</b> hoy solo lo que se ve. Lo demás queda para otro día.</span><button class="btn ghost sm" data-a="visitoff">Plan normal</button></div>`:'';
   const reopen=Object.keys(S.reopen||{}).filter(id=>ROOM[id]&&!roomOff(id));
   const left=pend.length+reopen.length+(deepPending?1:0),total=left+done.length;
-  h+=`<section class="hd"><div class="row"><h2 class="grow">Lo de hoy</h2><span class="small mute">${left?left+(left===1?' pendiente':' pendientes'):total?'Todo listo':''}</span></div>${total?`<div class="stars" role="progressbar" aria-label="Avance de hoy" aria-valuenow="${done.length}" aria-valuemax="${total}">${[...Array(total)].map((_,i)=>STAR(i<done.length,justDone&&i===done.length-1)).join('')}</div>`:''}<p class="small mute">${TYPE_HELP[ty]}</p></section>${visitTxt}`;
-  justDone=false;
+  h+=`<section class="hd"><div class="row"><h2 class="grow">Lo de hoy</h2><span class="small mute">${left?left+(left===1?' pendiente':' pendientes'):total?'Todo listo':''}</span></div>${total?`<div class="meter" role="progressbar" aria-label="Avance de hoy" aria-valuenow="${done.length}" aria-valuemax="${total}"><i style="width:${done.length/total*100}%"></i></div>`:''}<p class="small mute">${TYPE_HELP[ty]}</p></section>${visitTxt}`;
   // Una tarjeta por ambiente, en el orden del plan; los que ya están completos van al final.
   const groups=new Map(),grp=id=>{if(!groups.has(id))groups.set(id,'');return id},add=(id,x)=>groups.set(grp(id),groups.get(id)+x);
   const big=(a,id,name,sub,lbl)=>`<div class="task"><button class="chk" aria-pressed="false" aria-label="Marcar hecha la ${lbl} de ${esc(roomName(id))}" data-a="${a}" data-id="${id}">${CHECK}</button><div class="tx"><b>${name}</b><span>${sub}</span></div></div>`;
@@ -712,7 +705,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest('.sheetbg'))return;
   const tb=e.target.closest('[data-tab]');if(tb){tab=tb.dataset.tab;render();scrollTo(0,0);return}
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
-  if(a==='done'){markDone(id);justDone=true;render();toast('¡Hecho!',()=>undoDone(id))}
+  if(a==='done'){markDone(id);render();toast('¡Hecho!',()=>undoDone(id))}
   else if(a==='undo'){undoDone(id);render()}
   else if(a==='pin'){const t0=today();S.pin=S.pin||{};for(const k of Object.keys(S.pin))if(k<t0)delete S.pin[k];S.pin[t0]=[...(S.pin[t0]||[]),id];if(S.snooze)delete S.snooze[id];save();render();toast('Sumada a hoy.')}
   else if(a==='reopen'){doReopen(id,'yo');render();toast('¡Listo para volver!')}
