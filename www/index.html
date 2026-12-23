@@ -138,6 +138,22 @@ button.dh::after{content:"";flex:none;width:8px;height:8px;border-right:2.5px so
 .dots button.hoy{border-color:var(--g)}
 .sheetbg{position:fixed;inset:0;background:rgb(10 30 27/.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:var(--card);width:100%;max-width:640px;max-height:88vh;overflow-y:auto;border-radius:28px 28px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px -10px rgb(0 0 0/.35)}
+.dl{background:var(--in);border-radius:18px;padding:14px 16px 8px;margin:12px 0 0}
+.dl h3{display:flex;align-items:center;gap:8px;font-size:17px;margin:0 0 4px}
+.dl h3 span{min-width:26px;border-radius:999px;padding:2px 8px;font:700 13px/1.5 "Plus Jakarta Sans",sans-serif;text-align:center}
+.dl.no h3 span{background:var(--ys);color:light-dark(#8a6400,#ffd77a)}
+.dl.ok h3 span{background:var(--gs);color:var(--g)}
+.dl ul{list-style:none;margin:0;padding:0}
+.dl li{display:flex;align-items:center;gap:12px;padding:7px 0}
+.dl li>i{flex:none;box-sizing:border-box;width:24px;height:24px;border-radius:50%;display:grid;place-items:center}
+.dl.no li>i::before{content:"";width:9px;height:9px;border-radius:50%;background:light-dark(#d79a00,#ffc94d)}
+.dl li svg{width:14px;height:14px;display:none}
+.dl.ok li>i{background:var(--g);color:var(--ong)}
+.dl.ok li svg{display:block}
+.dl b{font-weight:600}
+.dl.ok b{font-weight:400;text-decoration:line-through;color:var(--mute)}
+.dl small{display:block;font-size:13px;color:var(--mute)}
+.dl p{margin:4px 0 6px;font-size:13px;color:var(--mute)}
 .sheet .sh{display:flex;align-items:center;gap:10px;margin-bottom:6px}
 .sheet .sh h2{flex:1;font-size:22px}
 .x{width:44px;height:44px;border-radius:50%;border:0;background:var(--in);font-size:20px}
@@ -655,30 +671,26 @@ function extraSheet(){
 }
 function daySheet(d){
   const t0=today(),title=longDate(d)[0].toUpperCase()+longDate(d).slice(1),ty=dayType(d);
-  let h=`<button class="dtype ${ty}" data-k="type">${TYPES[ty]} · ${capLabel(S.cfg.cap[ty])} ✎</button>`;
-  const row=(t,extra)=>`<div class="task"><div class="tx"><b>${esc(t.name)}${extra||''}</b><span>${t.room==='milo'?'Milo':esc(roomName(effRoom(t)))}${sz(t)===3?' · grande':''}</span></div></div>`;
+  let h=`<button class="dtype ${ty}" data-k="type">${TYPES[ty]}${d<t0?'':' · '+capLabel(S.cfg.cap[ty])} ✎</button>`;
+  // Cada lista va en su propio bloque: lo pendiente arriba, con un punto (no un círculo, que parecería para marcar); lo hecho abajo, con tilde y tachado.
+  const li=(name,sub,extra='')=>`<li><i>${CHECK}</i><div><b>${esc(name)}</b>${extra}<small>${esc(sub)}</small></div></li>`;
+  const row=(t,extra)=>li(t.name,(t.room==='milo'?'Milo':roomName(effRoom(t)))+(sz(t)===3?' · grande':''),extra);
+  const block=(cls,title,rows,empty,note='')=>`<section class="dl ${cls}"><h3>${title}${rows.length?`<span>${rows.length}</span>`:''}</h3>${rows.length?`<ul>${rows.join('')}</ul>${note?`<p>${note}</p>`:''}`:`<p>${empty}</p>`}</section>`;
   const done=doneOn(d).map(e=>({e,t:S.tasks.find(x=>x.id===e.t)})).filter(x=>x.t);
-  if(d<=t0){
-    h+=`<h3 style="font-size:16px;margin:14px 0 2px">${d===t0?'Hecho hoy':'Lo que se hizo'}</h3>`;
-    h+=done.length?done.map(x=>row(x.t,x.e.who==='ayuda'?`<span class="tag help">${esc(S.cfg.helper||'ayuda')}</span>`:'')).join(''):`<p class="small mute" style="margin:4px 0 0">${d===t0?'Todavía nada.':'Ese día no se marcó nada.'}</p>`;
-    if(S.deep[monday(d)]===d)h+=`<p class="small" style="margin:8px 0 0">✓ Limpieza profunda de ${esc(roomName(deepFor(d).room))}</p>`;
-  }
   if(d<t0){
     const pl=S.plan&&S.plan[d],hechas=new Set(done.map(x=>x.t.id));
-    const no=pl?Object.keys(pl.t).filter(id=>!hechas.has(id)).map(id=>S.tasks.find(x=>x.id===id)).filter(Boolean):[];
-    const deepNo=pl&&pl.deep&&S.deep[monday(d)]!==d?pl.deep:null;
-    h+='<h3 style="font-size:16px;margin:14px 0 2px">Lo que quedó sin hacer</h3>';
-    if(deepNo)h+=`<div class="task"><div class="tx"><b>Limpieza profunda: ${esc(roomName(deepNo))}</b></div></div>`;
-    h+=no.map(t=>row(t)).join('');
-    if(!no.length&&!deepNo)h+=`<p class="small mute" style="margin:4px 0 0">${pl?'Nada, quedó todo listo.':'De ese día no quedó registro.'}</p>`;
-    else if(no.length)h+='<p class="small mute" style="margin:10px 0 0">Lo pendiente pasa al día siguiente. Si ese día no podés, se reparte en los próximos.</p>';
+    const no=pl?Object.keys(pl.t).filter(id=>!hechas.has(id)).map(id=>S.tasks.find(x=>x.id===id)).filter(Boolean).map(t=>row(t)):[];
+    if(pl&&pl.deep&&S.deep[monday(d)]!==d)no.unshift(li('Limpieza profunda',roomName(pl.deep)));
+    h+=block('no','Quedó sin hacer',no,pl?'Nada, quedó todo listo.':'De ese día no quedó registro.','Lo pendiente pasa solo al día siguiente.');
+  }else{
+    const p=planDays(t0,diff(t0,d)+1).pop(),rows=p.items.filter(x=>!x.done).map(x=>row(x.t));
+    if(p.deep)rows.unshift(li('Limpieza profunda',roomName(p.deep.room)));
+    h+=block('no',d===t0?'Falta hacer':'Te toca',rows,ty==='afuera'?'No estás en casa: nada.':'Nada por ahora.',d>t0?'Es una previsión: cambia si adelantás cosas o si alguien te ayuda.':'');
   }
-  if(d>=t0){
-    const p=planDays(t0,diff(t0,d)+1).pop(),items=p.items.filter(x=>!x.done);
-    h+=`<h3 style="font-size:16px;margin:14px 0 2px">${d===t0?'Lo que falta':'Lo que te toca'}</h3>`;
-    if(p.deep)h+=`<div class="task"><div class="tx"><b>Limpieza profunda: ${esc(roomName(p.deep.room))}</b><span>Cuenta como todas sus tareas</span></div></div>`;
-    h+=items.length?items.map(x=>row(x.t)).join(''):(p.deep?'':`<p class="small mute" style="margin:4px 0 0">${ty==='afuera'?'No estás en casa: nada.':'Nada por ahora.'}</p>`);
-    if(d>t0)h+=`<p class="small mute" style="margin:10px 0 0">Es una previsión: cambia si adelantás cosas o si alguien te ayuda.</p>`;
+  if(d<=t0){
+    const rows=done.map(x=>row(x.t,x.e.who==='ayuda'?`<span class="tag help">${esc(S.cfg.helper||'ayuda')}</span>`:''));
+    if(S.deep[monday(d)]===d)rows.unshift(li('Limpieza profunda',roomName(deepFor(d).room)));
+    h+=block('ok','Hecho',rows,d===t0?'Todavía nada.':'Ese día no se marcó nada.');
   }
   const nav=(x,txt)=>`<button class="btn ghost sm" data-go="${x}">${txt}</button>`;
   h+=`<div class="btns" style="justify-content:space-between">${d>S.created?nav(addDays(d,-1),'‹ Día anterior'):'<span></span>'}${d<addDays(t0,6)?nav(addDays(d,1),'Día siguiente ›'):''}</div>`;
