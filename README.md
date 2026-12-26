@@ -46,7 +46,7 @@ Android solo instala una versión nueva encima de la anterior si las dos tienen 
 
 ## Datos
 
-Se guardan solo en el celular. En **Ajustes → Copia de seguridad** podés guardar una copia en un archivo (Drive, WhatsApp, Archivos) y abrirla en otro celu, o copiarla como texto. Si desinstalás la app, se borran.
+Se guardan solo en el celular. En **Ajustes → Copia de seguridad** podés guardar una copia en un archivo (Drive, WhatsApp, Archivos) y abrirla en otro celu, o copiarla como texto. Si pasan dos semanas sin guardar una, aparece un puntito en **Ajustes** hasta que la guardes. Si desinstalás la app, se borran.
 
 ## Ícono
 
