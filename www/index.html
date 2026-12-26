@@ -327,23 +327,25 @@ const budget=d=>S.cfg.cap[dayType(d)]||0;
 
 /* limpieza profunda: un ambiente por semana, rotando */
 function deepRooms(){return ROOMS.filter(r=>!roomOff(r.id)&&S.tasks.some(t=>t.room===r.id&&t.on)&&!/^placard|^balcon|palier|pasillo/.test(r.id))}
-function deepFor(d){const list=deepRooms();if(!list.length)return null;const wk=monday(d);const n=Math.floor(diff('2026-12-21',wk)/7);return{week:wk,room:list[((n%list.length)+list.length)%list.length].id,date:addDays(wk,(S.cfg.deepDay+6)%7)}}
+function deepFor(d){const list=deepRooms();if(!list.length)return null;const wk=monday(d);const n=Math.floor(diff('2026-12-21',wk)/7);return{week:wk,room:list[((n%list.length)+list.length)%list.length].id,date:(S.deepTo&&S.deepTo[wk])||addDays(wk,(S.cfg.deepDay+6)%7)}}
 
 const doneOn=d=>S.log.filter(e=>e.d===d);
 /* Lo que queda sin hacer: S.plan guarda, por día, lo que faltaba la última vez que
-   se miró ese día: {t:{id de tarea: su "última vez" en ese momento}, deep:ambiente}.
+   se miró ese día: {t:{id de tarea: su "última vez" en ese momento}, w: lo mismo, con
+   lo que en un día de oficina quedó esperando al próximo día en casa, deep:ambiente}.
    Con eso el día siguiente arranca por lo pendiente y los días anteriores muestran
    lo que no se hizo. Si la "última vez" cambió, es que ya se hizo o se salteó. */
 function leftFrom(d){
   const k=Object.keys(S.plan||{}).filter(x=>x<d).sort().pop();if(!k)return[];
-  return Object.entries(S.plan[k].t).filter(([id,l])=>(S.last[id]||'')===l).map(([id])=>id);
+  return Object.entries({...S.plan[k].w,...S.plan[k].t}).filter(([id,l])=>(S.last[id]||'')===l).map(([id])=>id);
 }
 // La "última vez" de cada tarea tal como estaba al terminar el día d.
 function lastAt(d){const last={...S.last};for(const e of [...S.log].reverse())if(e.d>d&&last[e.t]===e.d)last[e.t]=e.prev;return last}
 function snap(d){
   const last=lastAt(d),p=planDays(d,1,last)[0],t={};
   for(const x of p.items)if(!x.done)t[x.t.id]=last[x.t.id]||'';
-  return p.deep?{t,deep:p.deep.room}:{t};
+  const w=Object.fromEntries(p.wait.map(t=>[t.id,last[t.id]||'']));
+  return {t,...(p.wait.length?{w}:{}),...(p.deep?{deep:p.deep.room}:{})};
 }
 function savePlan(){
   const t0=today(),old=JSON.stringify(S.plan),ayer=addDays(t0,-1);S.plan={...S.plan};
@@ -355,6 +357,8 @@ function savePlan(){
   for(const x of Object.keys(S.plan))if(x>t0||diff(x,t0)>60)delete S.plan[x];
   if(JSON.stringify(S.plan)!==old)localStorage.setItem(KEY,JSON.stringify(S));
 }
+// Lo que no puede esperar: si le toca, entra siempre, aunque el día ya esté lleno.
+const fijo=t=>t.room==='milo'||/\bbasura\b/i.test(t.name);
 function planDays(from,n,last0=S.last){
   const last={...last0},out=[],t0=today();
   for(let i=0;i<n;i++){
@@ -364,16 +368,22 @@ function planDays(from,n,last0=S.last){
     // Tareas que sumaste a mano a este día: van primero, les toque o no, y se suman
     // a lo que ya tenías (no le sacan lugar al resto).
     for(const id of (S.pin&&S.pin[d])||[]){const t=active().find(x=>x.id===id);if(t&&!have.has(id)){items.push({t,pinned:true});have.add(id);last[id]=d}}
-    // Lo que quedó sin hacer el día anterior pasa entero, aunque el día quede más cargado;
-    // en ese caso no se suma nada nuevo.
-    if(i===0&&b>0&&!(S.visit&&S.visit[d]))for(const id of leftFrom(d)){const t=active().find(x=>x.id===id);
-      if(t&&!have.has(id)&&!(S.snooze&&S.snooze[id]>d)){items.push({t,carry:true,late:ratio(t,last[id],d)>=1.5});have.add(id);used+=sz(t);last[id]=d}}
+    const visita=S.visit&&S.visit[d],libre=t=>!have.has(t.id)&&!(S.snooze&&S.snooze[t.id]>d);
+    const toca=t=>diff(last[t.id]||'2000-01-01',d)>=dueGap(t.freq),wait=[];
+    const orden=(a,c)=>ratio(c,last[c.id],d)-ratio(a,last[a.id],d)||sz(a)-sz(c);
+    const add=(t,x)=>{items.push({t,late:ratio(t,last[t.id],d)>=1.5,...x});have.add(t.id);used+=sz(t);last[t.id]=d};
+    if(b>0&&!visita){
+      const left=new Set(i===0?leftFrom(d):[]);
+      for(const t of active().filter(t=>fijo(t)&&libre(t)&&(toca(t)||left.has(t.id))).sort(orden))add(t,{carry:left.has(t.id)});
+      // Lo que quedó sin hacer el día anterior pasa entero, aunque el día quede más cargado (y en ese
+      // caso no se suma nada nuevo). En oficina entra solo lo más atrasado; el resto espera.
+      for(const t of active().filter(t=>left.has(t.id)&&libre(t)).sort(orden)){
+        if(dayType(d)==='oficina'&&used+sz(t)>b)wait.push(t);else add(t,{carry:true})}
+    }
     const dp=deepFor(d);let deep=null;
-    if(dp&&dp.date===d&&!S.deep[dp.week]&&b>0&&!(S.visit&&S.visit[d])){deep=dp;used+=DEEP_SIZE}
-    const cands=active().filter(t=>!have.has(t.id)&&!(S.snooze&&S.snooze[t.id]>d)&&diff(last[t.id]||'2000-01-01',d)>=dueGap(t.freq))
-      .sort((a,c)=>ratio(c,last[c.id],d)-ratio(a,last[a.id],d)||sz(a)-sz(c));
-    if(!(S.visit&&S.visit[d]))for(const t of cands){if(used+sz(t)<=b){items.push({t,late:ratio(t,last[t.id],d)>=1.5});used+=sz(t);last[t.id]=d}}
-    out.push({d,type:dayType(d),b,used,items,deep});
+    if(dp&&(d===t0?dp.date<=d:dp.date===d)&&!S.deep[dp.week]&&b>0&&!visita){deep=dp;used+=DEEP_SIZE}
+    if(!visita&&!wait.length)for(const t of active().filter(t=>libre(t)&&toca(t)).sort(orden))if(used+sz(t)<=b)add(t);
+    out.push({d,type:dayType(d),b,used,items,deep,wait});
   }
   return out;
 }
@@ -410,6 +420,11 @@ function doDeep(dp,who){
   S.deep[dp.week]=today();
   for(const t of active().filter(t=>t.room===dp.room))markDone(t.id,who);
   save();
+}
+// Anota la limpieza profunda de la semana, con "Deshacer".
+function deepDone(who){
+  const antes=JSON.stringify([S.log,S.last,S.deep]);doDeep(deepFor(today()),who);render();
+  toast(who==='yo'?'¡Limpieza profunda lista!':'Anotado.',()=>{[S.log,S.last,S.deep]=JSON.parse(antes);save()});
 }
 function doReopen(id,who){
   for(const t of S.tasks.filter(t=>t.room===id&&t.on))markDone(t.id,who);
@@ -474,6 +489,7 @@ function render(){
   const t0=today(),ty=dayType(t0);
   document.getElementById('hdr').innerHTML=`<h1>Casa en Orden</h1><div class="sub">${longDate(t0)[0].toUpperCase()+longDate(t0).slice(1)}</div><div class="chips"><button class="chip" data-a="dtype" data-d="${t0}">${TYPES[ty]} ✎</button><button class="chip" data-a="nopuedo">${ty==='afuera'?'Hoy libre ✓':'Hoy no puedo'}</button><button class="chip" data-a="visitas">${S.visit&&S.visit[t0]?'Vienen visitas ✓':'Vienen visitas'}</button></div>`;
   document.getElementById('app').innerHTML=({hoy:vHoy,mapa:vMapa,semana:vSemana,milo:vMilo,ajustes:vAjustes})[tab]();
+  for(const el of document.querySelectorAll('.sheetbg'))if(el._refresh)el._refresh();
 }
 function taskRow(t,{done=false,who=null,late=false,pinned=false,carry=false,info='',d=today()}={}){
   const meta=[late&&!done?'<span class="late">Hace rato</span>':'',carry&&!done?'<span>Quedó de antes</span>':'',sz(t)===3?'<span>Grande</span>':'',info?`<span>${info}</span>`:''].filter(Boolean).join('<span> · </span>');
@@ -490,7 +506,7 @@ function vHoy(){
   h+=`<section class="hd"><div class="row"><h2 class="grow">Lo de hoy</h2><span class="small mute">${left?left+(left===1?' pendiente':' pendientes'):total?'Todo listo':''}</span></div>${total?`<div class="meter" role="progressbar" aria-label="Avance de hoy" aria-valuenow="${done.length}" aria-valuemax="${total}"><i style="width:${done.length/total*100}%"></i></div>`:''}<p class="small mute">${TYPE_HELP[ty]} <button class="cambiar" data-a="dtype" data-d="${t0}">Cambiar</button></p></section>${visitTxt}`;
   // Una tarjeta por ambiente, en el orden del plan; los que ya están completos van al final.
   const groups=new Map(),grp=id=>{if(!groups.has(id))groups.set(id,'');return id},add=(id,x)=>groups.set(grp(id),groups.get(id)+x);
-  const big=(a,id,name,sub,lbl)=>`<div class="task"><button class="chk" aria-pressed="false" aria-label="Marcar hecha la ${lbl} de ${esc(roomName(id))}" data-a="${a}" data-id="${id}">${CHECK}</button><div class="tx"><b>${name}</b><span>${sub}</span></div></div>`;
+  const big=(a,id,name,sub,lbl)=>`<div class="task"><button class="chk" aria-pressed="false" aria-label="Marcar hecha la ${lbl} de ${esc(roomName(id))}" data-a="${a}" data-id="${id}">${CHECK}</button>${a==='deep'?`<button class="tx" data-a="deepopt" aria-haspopup="dialog"><b>${name}</b><span>${sub}</span></button>`:`<div class="tx"><b>${name}</b><span>${sub}</span></div>`}</div>`;
   for(const id of reopen)add(id,big('reopen',id,'Limpieza a fondo','Terminaron los arreglos · antes de volver a usarlo','limpieza a fondo'));
   if(deepPending)add(deepAny.room,big('deep',deepAny.room,'Limpieza profunda','Cuenta como todas sus tareas','limpieza profunda'));
   for(const x of pend)add(effRoom(x.t),taskRow(x.t,{late:x.late,pinned:x.pinned,carry:x.carry}));
@@ -500,8 +516,9 @@ function vHoy(){
   if(!pend.length&&done.length&&!deepPending&&!reopen.length&&ty!=='afuera'){
     const inPlan=new Set(p.items.map(x=>x.t.id));
     const sug=active().filter(t=>!inPlan.has(t.id)&&!(S.snooze&&S.snooze[t.id]>t0)).map(t=>({t,r:ratio(t,S.last[t.id],t0)})).sort((a,b)=>b.r-a.r).slice(0,4);
-    if(sug.length)h+=`<div class="note"><b>¡Terminaste lo de hoy! 🎉</b><p class="small mute" style="margin:2px 0 4px">Si te da para algo más, elegí. Esto es lo que más se acerca a tocarle:</p>${sug.map(({t})=>`<div class="task"><div class="tx"><b>${esc(t.name)}</b><span>${t.room==='milo'?'Milo':esc(roomName(effRoom(t)))} · última: ${lastTxt(t)}</span></div><div class="who"><button data-a="pin" data-id="${t.id}" aria-label="Sumar a hoy: ${esc(t.name)}">＋ Hoy</button><button data-a="done" data-id="${t.id}" aria-label="Ya lo hice: ${esc(t.name)}">✓ Hecho</button></div></div>`).join('')}</div>`;
+    if(sug.length)h+=`<div class="note"><b>¡Terminaste lo de hoy! 🎉</b><p class="small mute" style="margin:2px 0 4px">Si te da para algo más, tocá una. Es lo que más cerca está de tocarte:</p>${sug.map(({t})=>pickRow(t,lugar(t)+' · última: '+lastTxt(t))).join('')}</div>`;
   }
+  if(p.wait.length)h+=`<p class="small mute" style="margin:12px 2px">${p.wait.length===1?'Una tarea más espera':p.wait.length+' tareas más esperan'} a tu próximo día en casa.</p>`;
   h+=`<button class="btn wide" data-a="extra">＋ Agregar tarea</button>`;
   h+=`<section class="card" style="margin-top:28px"><div class="rh" style="margin-bottom:8px">${roomIc('milo')}<h2>Paseos de Milo</h2></div><p style="margin:0">Tarde: <b>1 a 1½ horas</b>, todos los días.${ty==='casa'?'<br>Mediodía: <b>45 minutos</b> (hoy estás en casa).':''}</p></section>`;
   const n=streak(),days=[...Array(7)].map((_,i)=>addDays(monday(t0),i)),has=new Set(S.log.map(e=>e.d));
@@ -529,12 +546,12 @@ function vSemana(){
     const txt=hoy?`Hoy<small>${cuenta}${n&&nd?` · ${nd} ${nd===1?'hecha':'hechas'}`:''}</small>`:cuenta+(S.days[p.d]&&n?'<small>Cambiado a mano</small>':'');
     const date=`<span class="date">${DOWS[dt.getDay()]}<b>${dt.getDate()}</b></span>`;
     h+=`<section class="card day ${hoy?'hoy':''}"><div class="rh"><h3>${n+nd?`<button class="dh" data-a="dayfold" data-d="${p.d}" aria-expanded="${open}">${date}<span class="dt">${txt}</span></button>`:`<span class="dh">${date}<span class="dt">${txt}</span></span>`}</h3><button class="dtype ${p.type}" data-a="dtype" data-d="${p.d}" aria-label="Cambiar tipo de día: ${TYPES[p.type]}">${TYPES[p.type]} ✎</button></div>`;
-    const deepLi=(id,c)=>`<li${c}><b>${c?'<s>Limpieza profunda</s>':'Limpieza profunda'}<small>${esc(roomName(id))}${c?' · hecha':''}</small></b></li>`;
+    const deepLi=(id,c)=>c?`<li${c}><b><s>Limpieza profunda</s><small>${esc(roomName(id))} · hecha</small></b></li>`:`<li><button class="lnk" ${wk===monday(t0)?'data-a="deepopt"':'disabled'}>Limpieza profunda<small>${esc(roomName(id))}</small></button></li>`;
     if(n+nd)h+=`<ul ${open?'':'hidden'}>${p.deep?deepLi(p.deep.room,''):''}${items.map(x=>`<li><button class="lnk" data-a="topt" data-id="${x.t.id}" data-d="${p.d}">${esc(x.t.name)}<small>${esc(roomName(effRoom(x.t)))}</small></button></li>`).join('')}${deepDone?deepLi(deepDone.room,' class="ok"'):''}${done.map(x=>`<li class="ok"><b><s>${esc(x.t.name)}</s><small>${esc(roomName(effRoom(x.t)))} · hecha</small></b></li>`).join('')}</ul>`;
     h+='</section>';
   }
   const dp=deepFor(t0);
-  if(dp)h+=`<section class="card"><h2>Limpieza profunda de la semana</h2><p style="margin:0">Esta semana le toca a <b>${esc(roomName(dp.room))}</b>, el ${DOWL[dow(dp.date)]}${S.deep[dp.week]?' (ya está hecha ✓)':''}. Cada semana rota a otro ambiente.</p></section>`;
+  if(dp)h+=`<section class="card"><h2>Limpieza profunda de la semana</h2><p style="margin:0">Esta semana le toca a <b>${esc(roomName(dp.room))}</b>, el ${DOWL[dow(dp.date)]}${S.deep[dp.week]==='no'?' (esta semana la salteaste)':S.deep[dp.week]?' (ya está hecha ✓)':''}. Cada semana rota a otro ambiente.</p></section>`;
   return h;
 }
 function vMilo(){
@@ -633,13 +650,20 @@ const AJV={
 };
 
 /* ---------- hojas (ventanas de abajo) ---------- */
+// Las ventanas con el._refresh (listas) se actualizan cuando se cierra la que está encima.
 function sheet(title,body,onClick){
   const el=document.createElement('div');el.className='sheetbg';
   el.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sh"><h2>${esc(title)}</h2><button class="x" data-close aria-label="Cerrar">✕</button></div><div class="sb">${body}</div></div>`;
   el.addEventListener('click',e=>{if(e.target===el||e.target.closest('[data-close]')){el.remove();render();return}onClick&&onClick(e,el)});
   el.addEventListener('change',e=>onClick&&onClick(e,el));
+  el.addEventListener('click',e=>{const k=e.target.closest('[data-pick]');if(k)taskOptSheet(k.dataset.pick)});
   document.body.appendChild(el);el.querySelector('.x').focus();return el;
 }
+// Fila de una lista: al tocarla se abren las opciones de la tarea, igual que en Hoy.
+function pickRow(t,sub,tag=''){return `<div class="task"><button class="tx" data-pick="${t.id}" aria-haspopup="dialog"><b>${esc(t.name)}${tag?` <span class="tag help">${tag}</span>`:''}</b><span>${sub}</span></button></div>`}
+const lugar=t=>t.room==='milo'?'Milo':esc(roomName(effRoom(t)));
+// Marca de cada tarea según la lista de hoy.
+function tagsHoy(){const m={};for(const x of planDays(today(),1)[0].items)m[x.t.id]=x.done?'hecha hoy':'para hoy';return m}
 function whoBtns(id){return `<div class="who"><button data-done="${id}" data-who="yo">Yo</button><button class="h" data-done="${id}" data-who="ayuda">${esc(S.cfg.helper||'Ayuda')}</button></div>`}
 function lastTxt(t){const l=S.last[t.id];if(!l)return'nunca';if(isSeed(t.id))return'sin registro';const n=diff(l,today());return n<=0?'hoy':n===1?'ayer':'hace '+n+' días'}
 function roomSheet(id){
@@ -649,8 +673,9 @@ function roomSheet(id){
       :`<div class="switch" style="cursor:default;display:block"><b>En obra / mudado a…</b><span>Si se están haciendo arreglos y se mudaron a otro ambiente, sus tareas pasan allá mientras dure.</span><div class="row" style="margin-top:8px;flex-wrap:nowrap"><select id="mvto" aria-label="Ambiente al que se mudaron">${dests.map(r=>`<option value="${r.id}">${esc(roomName(r.id))}</option>`).join('')}</select><button class="btn ghost sm" data-s="move">Mudar</button></div></div>`;
     const cur=fresh(id);
     const est=off||!ts.length?'':`<div style="margin:14px 0 10px"><b>¿Cómo está?</b><p class="small mute" style="margin:2px 0 6px">El color se calcula solo, pero si no coincide con la realidad, elegilo vos y el plan se ajusta.</p><div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['ok','Al día','var(--ok)'],['meh','Le toca hoy','var(--meh)'],['bad','Hace rato','var(--bad)']].map(([v,l,c])=>`<button data-s="st" data-v="${v}" aria-pressed="${cur===v}"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c};margin-right:6px"></i>${l}</button>`).join('')}</div></div>`;
-    const enHoy=new Set(off?[]:planDays(today(),1)[0].items.filter(x=>!x.done).map(x=>x.t.id));
-    return (ts.length?ts.map(t=>`<div class="task"><div class="tx"><b>${esc(t.name)}${enHoy.has(t.id)?' <span class="tag help">para hoy</span>':''}</b><span>${freqLabel(t.freq)} · última: ${lastTxt(t)}</span></div>${off?'':whoBtns(t.id)}</div>`).join(''):'<p class="empty">No tiene tareas. Podés agregarle en Ajustes.</p>')+
+    const tags=off?{}:tagsHoy();
+    const sub=t=>freqLabel(t.freq)+' · última: '+lastTxt(t);
+    return (ts.length?ts.map(t=>off?`<div class="task"><div class="tx"><b>${esc(t.name)}</b><span>${sub(t)}</span></div></div>`:pickRow(t,sub(t),tags[t.id])).join(''):'<p class="empty">No tiene tareas. Podés agregarle en Ajustes.</p>')+
     est+(mv?'':`<label class="switch"><input type="checkbox" data-s="off" ${off?'checked':''}><div><b>Fuera de servicio</b><span>No se generan tareas acá hasta que lo vuelvas a activar.</span></div></label>`)+obra+
     `<label class="f" for="rn">Nombre</label><input type="text" id="rn" data-s="name" value="${esc(roomName(id))}">`};
   const el=sheet(roomName(id),body(),(e,el)=>{
@@ -669,8 +694,8 @@ function roomSheet(id){
       save();el.querySelector('.sb').innerHTML=body();toast(v==='ok'?'Listo, queda al día.':una?`Listo: sumé «${una.name}» a hoy.`:'Listo: sus tareas pasan adelante en el plan.')}
     else if(e.type==='click'&&t.closest('[data-s=move]')){const to=el.querySelector('#mvto').value;if(!to)return;S.rooms[id]={...S.rooms[id],moved:to,off:false};save();el.querySelector('.sb').innerHTML=body();toast('Sus tareas pasan a '+roomName(to)+'.')}
     else if(e.type==='click'&&t.closest('[data-s=back]')){const r0={...S.rooms[id]};delete r0.moved;S.rooms[id]=r0;S.reopen={...(S.reopen||{}),[id]:today()};save();el.querySelector('.sb').innerHTML=body();toast('Te dejé una limpieza a fondo en Hoy.')}
-    else{const b=t.closest('[data-done]');if(b){markDone(b.dataset.done,b.dataset.who);el.querySelector('.sb').innerHTML=body();toast('Anotado. Lo saco del plan.')}}
   });
+  el._refresh=()=>{el.querySelector('.sb').innerHTML=body()};
 }
 function minsSheet(){
   let sel=4;
@@ -685,17 +710,30 @@ function minsSheet(){
     else if(b){markDone(b.dataset.done,b.dataset.who);el.querySelector('.sb').innerHTML=body();toast('¡Bien ahí!')}
   });
 }
+function deepSheet(){
+  const t0=today(),dp=deepFor(t0),dom=addDays(dp.week,6),man=addDays(t0,1),quien=esc(S.cfg.helper||'otra persona');
+  const desde=dp.date>t0?dp.date:t0,sig=addDays(desde,1);
+  sheet('Limpieza profunda',`<p class="small mute" style="margin:0 0 6px">${esc(roomName(dp.room))} · le toca el ${DOWL[dow(dp.date)]}. Cuenta como todas las tareas del ambiente.</p><div class="quick"><button class="btn" data-o="yo">Ya la hice</button><button class="btn ghost" data-o="ayuda">La hizo ${quien}</button>${sig<=dom?`<button class="btn ghost" data-o="pasar" data-to="${sig}">Pasar ${sig===man?'a mañana':'al '+shortDate(sig)}</button>`:''}</div><details class="masop"><summary>Más opciones</summary>`+
+    (man<=dom?`<div class="opt"><h3>Pasarla a otro día</h3><p class="small mute" style="margin:0 0 6px">Hasta el domingo: la semana que viene le toca a otro ambiente.</p><div class="row" style="flex-wrap:nowrap"><input type="date" id="dd" min="${man}" max="${dom}" value="${sig<=dom?sig:dom}"><button class="btn ghost sm" data-o="pasar">Pasar</button></div></div>`:'')+
+    `<div class="opt"><h3>Esta semana no</h3><p class="small mute" style="margin:0 0 6px">No cuenta como hecha. La semana que viene le toca a otro ambiente.</p><button class="btn ghost sm" data-o="no">Saltear</button></div></details>`,(e,el)=>{
+    if(e.type!=='click')return;const b=e.target.closest('[data-o]');if(!b)return;const o=b.dataset.o;
+    if(o==='yo'||o==='ayuda'){el.remove();deepDone(o);return}
+    const antes=JSON.stringify([S.deep,S.deepTo||{}]);let msg='Salteada por esta semana.';
+    if(o==='no')S.deep[dp.week]='no';
+    else{const v=b.dataset.to||el.querySelector('#dd').value;if(!v||v<=t0||v>dom)return;S.deepTo={[dp.week]:v};msg='La paso al '+shortDate(v)+'.'}
+    save();el.remove();render();toast(msg,()=>{[S.deep,S.deepTo]=JSON.parse(antes);save()})});
+}
 function extraSheet(){
   let q='';
-  const list=()=>{const t0=today(),inPlan=new Set(planDays(t0,1)[0].items.map(x=>x.t.id));
+  const list=()=>{const tags=tagsHoy();
     const ts=active().filter(t=>!q||(t.name+' '+(t.room==='milo'?'Milo':roomName(effRoom(t)))).toLowerCase().includes(q.toLowerCase()));
-    return ts.map(t=>`<div class="task"><div class="tx"><b>${esc(t.name)}</b><span>${t.room==='milo'?'Milo':esc(roomName(effRoom(t)))} · última: ${lastTxt(t)}</span></div><div class="who">${inPlan.has(t.id)?'':`<button data-pin="${t.id}" aria-label="Sumar a hoy: ${esc(t.name)}">＋ Hoy</button>`}<button data-done="${t.id}" data-who="yo" aria-label="Ya lo hice: ${esc(t.name)}">✓ Yo</button><button class="h" data-done="${t.id}" data-who="ayuda" aria-label="Lo hizo ${esc(S.cfg.helper||'otra persona')}: ${esc(t.name)}">✓ ${esc(S.cfg.helper||'Ayuda')}</button></div></div>`).join('')||'<p class="empty">No encontré ninguna con ese nombre.</p>'};
+    return ts.map(t=>pickRow(t,lugar(t)+' · última: '+lastTxt(t),tags[t.id])).join('')||'<p class="empty">No encontré ninguna con ese nombre.</p>'};
   const crear=()=>`<button class="btn ghost wide" data-new style="margin:10px 0 4px">＋ ${q?`Crear «${esc(q)}»`:'Crear una tarea nueva'}</button>`;
-  const el=sheet('Agregar tarea',`<p class="small mute" style="margin:0 0 8px"><b>＋ Hoy</b> la suma a tu lista de hoy para hacerla después. <b>✓</b> la anota como ya hecha, aunque hoy no te tocara, y el plan se recalcula.</p><input type="text" id="q" placeholder="Buscar: baño, aspirar, Milo…" autocomplete="off"><div id="qn">${crear()}</div><div id="ql">${list()}</div>`,(e,el)=>{
+  const el=sheet('Agregar tarea',`<p class="small mute" style="margin:0 0 8px">Tocá una tarea para sumarla a hoy o anotar que ya se hizo.</p><input type="text" id="q" placeholder="Buscar: baño, aspirar, Milo…" autocomplete="off"><div id="qn">${crear()}</div><div id="ql">${list()}</div>`,(e,el)=>{
     if(e.type!=='click')return;
     if(e.target.closest('[data-new]')){el.remove();newTaskSheet(q,true);return}
-    const pn=e.target.closest('[data-pin]');if(pn){pinToday(pn.dataset.pin);el.querySelector('#ql').innerHTML=list();toast('Sumada a hoy.');return}
-    const b=e.target.closest('[data-done]');if(b){markDone(b.dataset.done,b.dataset.who);el.querySelector('#ql').innerHTML=list();toast('Anotado. El plan se recalculó.')}});
+  });
+  el._refresh=()=>{el.querySelector('#ql').innerHTML=list()};
   el.querySelector('#q').addEventListener('input',e=>{q=e.target.value.trim();el.querySelector('#qn').innerHTML=crear();el.querySelector('#ql').innerHTML=list()});
 }
 function daySheet(d){
@@ -710,7 +748,7 @@ function daySheet(d){
     const pl=S.plan&&S.plan[d],hechas=new Set(done.map(x=>x.t.id));
     const no=pl?Object.keys(pl.t).filter(id=>!hechas.has(id)).map(id=>S.tasks.find(x=>x.id===id)).filter(Boolean).map(t=>row(t)):[];
     if(pl&&pl.deep&&S.deep[monday(d)]!==d)no.unshift(li('Limpieza profunda',roomName(pl.deep)));
-    h+=block('no','Quedó sin hacer',no,pl?'Nada, quedó todo listo.':'De ese día no quedó registro.','Lo pendiente pasa solo al día siguiente.');
+    h+=block('no','Quedó sin hacer',no,pl?'Nada, quedó todo listo.':'De ese día no quedó registro.','Lo pendiente pasa solo al día siguiente. Si es de oficina, pasa lo más urgente y el resto espera.');
   }else{
     const p=planDays(t0,diff(t0,d)+1).pop(),rows=p.items.filter(x=>!x.done).map(x=>row(x.t));
     if(p.deep)rows.unshift(li('Limpieza profunda',roomName(p.deep.room)));
@@ -748,14 +786,19 @@ function taskOptSheet(id,d){
   const t0=today(),from=d&&d>t0?d:t0;
   const pinned=!!(S.pin&&(S.pin[from]||[]).includes(id));
   const unpin=()=>{if(S.pin&&S.pin[from])S.pin[from]=S.pin[from].filter(x=>x!==id)};
+  const enHoy=planDays(t0,1)[0].items.find(x=>x.t.id===id),ya=['hoy','data-who="yo"','Ya la hice'],hizo=['hoy','data-who="ayuda"','La hizo '+esc(S.cfg.helper||'otra persona')];
+  const sumar=['pin','',from>t0?'Pasarla a hoy':'Sumar a hoy'],pasar=['snz',`data-to="${addDays(from,1)}"`,'Pasar '+(from===t0?'a mañana':'al '+shortDate(addDays(from,1)))];
+  const quick=enHoy&&enHoy.done?[['undo','','Desmarcar: no está hecha']]:from>t0?[ya,hizo,sumar,pasar]:enHoy?[ya,hizo,pasar]:[sumar,ya,hizo];
   const h=`<p class="small mute" style="margin:0 0 6px">Última vez: ${lastTxt(t)} · ${freqLabel(t.freq)}${ratio(t,S.last[id],t0)>=1.5?'. Hace rato que no se hace, así que puede llevar un poco más.':''}</p>`+
-   `<div class="quick"><button class="btn" data-o="hoy" data-who="yo">Ya la hice</button><button class="btn ghost" data-o="hoy" data-who="ayuda">La hizo ${esc(S.cfg.helper||'otra persona')}</button><button class="btn ghost" data-o="snz" data-to="${addDays(from,1)}">Pasar ${from===t0?'a mañana':'al '+shortDate(addDays(from,1))}</button></div><details class="masop"><summary>Más opciones</summary>`+
+   `<div class="quick">${quick.map(([o,x,l],i)=>`<button class="btn ${i?'ghost':''}" data-o="${o}" ${x}>${l}</button>`).join('')}</div><details class="masop"><summary>Más opciones</summary>`+
    (pinned?`<div class="opt"><h3>La sumé por error</h3><p class="small mute" style="margin:0 0 6px">La saco de la lista ${from===t0?'de hoy':'de ese día'} y queda como estaba antes.</p><button class="btn sm" data-o="unpin">Quitar ${from===t0?'de hoy':'de ese día'}</button></div>`:'')+
    `<div class="opt"><h3>Ya lo hice otro día</h3><p class="small mute" style="margin:0 0 6px">Se anota en esa fecha y la próxima vez se cuenta desde ahí.</p><input type="date" id="od" max="${t0}" value="${addDays(t0,-1)}"><div class="btns"><button class="btn sm" data-o="past" data-who="yo">Lo hice yo</button><button class="btn ghost sm" data-o="past" data-who="ayuda">Lo hizo ${esc(S.cfg.helper||'otra persona')}</button></div></div>`+
    `<div class="opt"><h3>Pasarla a otro día</h3><div class="row" style="margin-top:4px;flex-wrap:nowrap"><input type="date" id="sd" min="${addDays(t0,1)}" value="${addDays(from,2)}"><button class="btn ghost sm" data-o="snz">Pasar</button></div></div>`+
    `<div class="opt"><h3>Esta vez no hace falta</h3><p class="small mute" style="margin:0 0 6px">No cuenta como hecha, pero la cuenta vuelve a empezar desde hoy.</p><button class="btn ghost sm" data-o="skip">Saltear</button></div><div class="opt"><h3>Cambiar la tarea</h3><p class="small mute" style="margin:0 0 6px">Nombre, ambiente, cada cuánto y tamaño.</p><button class="btn ghost sm" data-o="edit">Editar o borrar</button></div></details>`;
   sheet(t.name,h,(e,el)=>{
     if(e.type!=='click')return;const b=e.target.closest('[data-o]');if(!b)return;
+    if(b.dataset.o==='pin'){pinToday(id);el.remove();render();toast('Sumada a hoy.');return}
+    if(b.dataset.o==='undo'){undoDone(id);el.remove();render();toast('Desmarcada.');return}
     if(b.dataset.o==='edit'){el.remove();editTaskSheet(id);return}
     if(b.dataset.o==='hoy'){markDone(id,b.dataset.who);el.remove();render();toast(b.dataset.who==='yo'?'¡Hecho!':'Anotado.',()=>undoDone(id));return}
     if(b.dataset.o==='unpin'){unpin();save();el.remove();render();toast('La saqué de la lista.');return}
@@ -832,11 +875,13 @@ function noPuedoSheet(){
   });
 }
 function visitOff(d){const v=S.visit&&S.visit[d];if(Array.isArray(v)&&S.pin&&S.pin[d])S.pin[d]=S.pin[d].filter(id=>!v.includes(id));if(S.visit)delete S.visit[d]}
+// Lo que una visita no ve, aunque esté en un ambiente que sí.
+const NO_SE_VE=/alacena|heladera|microondas|placard|caj[oó]n/i;
 const VISIBLE=['living','banio','cocina','palier','pasillo','balcon1'];
 function visitSheet(){
   const t0=today();let d=t0;
   const cands=dd=>{const dn=new Set(doneOn(dd).map(e=>e.t));
-    return active().filter(t=>VISIBLE.includes(effRoom(t))&&!dn.has(t.id)).map(t=>({t,r:ratio(t,S.last[t.id],dd)})).filter(x=>x.r>=.3).sort((a,b)=>b.r-a.r).slice(0,7).map(x=>x.t)};
+    return active().filter(t=>VISIBLE.includes(effRoom(t))&&!NO_SE_VE.test(t.name)&&!dn.has(t.id)).map(t=>({t,r:ratio(t,S.last[t.id],dd)})).filter(x=>x.r>=.3).sort((a,b)=>b.r-a.r).slice(0,7).map(x=>x.t)};
   let sel=new Set(cands(d).map(t=>t.id));
   const body=()=>{const cs=cands(d);
     return `<p class="small mute" style="margin:0 0 8px">Te armo una lista corta con lo que más se nota (living, baño social, cocina y la entrada). El resto queda para otro día.</p><div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button data-day="${t0}" aria-pressed="${d===t0}">Hoy</button><button data-day="${addDays(t0,1)}" aria-pressed="${d!==t0}">Mañana</button></div>`+
@@ -897,12 +942,14 @@ function toast(msg,undo){
 document.addEventListener('click',e=>{
   if(e.target.closest('.sheetbg'))return;
   const tb=e.target.closest('[data-tab]');if(tb){tab=tb.dataset.tab;ajSub='';render();scrollTo(0,0);return}
+  const pk=e.target.closest('[data-pick]');if(pk){taskOptSheet(pk.dataset.pick);return}
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
   if(a==='done'){markDone(id);render();toast('¡Hecho!',()=>undoDone(id))}
   else if(a==='undo'){undoDone(id);render()}
   else if(a==='pin'){pinToday(id);render();toast('Sumada a hoy.')}
   else if(a==='reopen'){doReopen(id,'yo');render();toast('¡Listo para volver!')}
-  else if(a==='deep'){const dp=deepFor(today());doDeep(dp,'yo');render();toast('¡Limpieza profunda lista!')}
+  else if(a==='deep')deepDone('yo');
+  else if(a==='deepopt')deepSheet()
   else if(a==='room')roomSheet(id);
   else if(a==='mins')minsSheet();
   else if(a==='extra')extraSheet();
