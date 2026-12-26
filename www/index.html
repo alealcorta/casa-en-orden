@@ -40,6 +40,11 @@ nav.bar .in{padding:8px 8px 6px;display:grid;grid-template-columns:repeat(5,minm
 nav.bar button{border:0;background:none;min-height:56px;font-size:12px;font-weight:600;color:#c3dcd6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 nav.bar button i{display:grid;place-items:center;width:56px;height:30px;border-radius:999px;transition:background .15s}
 nav.bar :focus-visible{outline-color:#fff;outline-offset:-3px}
+nav.bar button i{position:relative}
+nav.bar button i.dot::after{content:'';position:absolute;top:0;right:12px;width:10px;height:10px;border-radius:50%;background:#ff8a65;box-shadow:0 0 0 2px var(--gb)}
+.ajrow .due{margin:0 0 0 8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.due{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--r);margin:0 8px 0 0;vertical-align:middle}
 nav.bar button svg{width:24px;height:24px}
 nav.bar button[aria-current=page]{color:#fff;font-weight:700}
 nav.bar button[aria-current=page] i{background:var(--y);color:#16403b}
@@ -485,7 +490,7 @@ const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 
 function render(){
   savePlan();
-  document.getElementById('nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-tab="${k}" ${tab===k?'aria-current="page"':''}><i>${svgI(k)}</i>${v}</button>`).join('');
+  document.getElementById('nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-tab="${k}" ${tab===k?'aria-current="page"':''}><i ${k==='ajustes'&&copiaDue()?'class="dot"':''}>${svgI(k)}</i>${v}${k==='ajustes'&&copiaDue()?'<span class="sr">, falta guardar una copia</span>':''}</button>`).join('');
   const t0=today(),ty=dayType(t0);
   document.getElementById('hdr').innerHTML=`<h1>Casa en Orden</h1><div class="sub">${longDate(t0)[0].toUpperCase()+longDate(t0).slice(1)}</div><div class="chips"><button class="chip" data-a="dtype" data-d="${t0}">${TYPES[ty]} ✎</button><button class="chip" data-a="nopuedo">${ty==='afuera'?'Hoy libre ✓':'Hoy no puedo'}</button><button class="chip" data-a="visitas">${S.visit&&S.visit[t0]?'Vienen visitas ✓':'Vienen visitas'}</button></div>`;
   document.getElementById('app').innerHTML=({hoy:vHoy,mapa:vMapa,semana:vSemana,milo:vMilo,ajustes:vAjustes})[tab]();
@@ -574,6 +579,11 @@ const AJ={
  cero:['Empezar de cero','light-dark(#b0486b,#ff9fbb)','<path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500"/>'],
 };
 let ajSub='';
+// Recordatorio de la copia: S.copia es el día de la última; si nunca hubo, cuenta desde que se empezó.
+const COPIA_CADA=14;
+const copiaDue=()=>diff(S.copia||S.created||today(),today())>=COPIA_CADA;
+const copiaTxt=()=>S.copia?'La última copia fue el '+shortDate(S.copia):'Todavía no hay ninguna copia anotada';
+function copiaHecha(){S.copia=today();save();render()}
 function ajInfo(k){
   const c=S.cfg,av=AV();
   if(k==='tareas'){const n=S.tasks.filter(t=>t.on).length,off=S.tasks.length-n;return n+(n===1?' activa':' activas')+(off?` · ${off} ${off===1?'pausada':'pausadas'}`:'')}
@@ -582,12 +592,12 @@ function ajInfo(k){
   if(k==='profunda')return'Una vez por semana, el '+DOWL[c.deepDay];
   if(k==='ayuda')return c.helper;
   if(k==='aviso')return av.on?'Activado':'Apagado';
-  if(k==='copia')return'Guardar o recuperar tus datos';
+  if(k==='copia')return copiaDue()?copiaTxt():'Guardar o recuperar tus datos';
   return'Borrar todo, como recién instalada';
 }
 function vAjustes(){
   if(AJ[ajSub])return`<section class="hd"><button class="back" data-a="ajback">Ajustes</button><h2>${AJ[ajSub][0]}</h2></section>`+AJV[ajSub]();
-  const fila=k=>`<button class="ajrow" data-a="ajgo" data-k="${k}"><span class="ic" style="--c:${AJ[k][1]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AJ[k][2]}</svg></span><span class="grow"><b>${AJ[k][0]}</b><small>${esc(ajInfo(k))}</small></span></button>`;
+  const fila=k=>`<button class="ajrow" data-a="ajgo" data-k="${k}"><span class="ic" style="--c:${AJ[k][1]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AJ[k][2]}</svg></span><span class="grow"><b>${AJ[k][0]}${k==='copia'&&copiaDue()?'<i class="due" aria-hidden="true"></i>':''}</b><small>${esc(ajInfo(k))}</small></span></button>`;
   const grupo=ks=>`<section class="card aj">${ks.map(fila).join('')}</section>`;
   let h='<section class="hd"><h2>Ajustes</h2></section>'+grupo(['tareas','dia','oficina','profunda','ayuda'])+grupo(['aviso','copia','cero']);
   h+=`<p class="small mute" style="text-align:center">Casa en Orden ${APK_VERSION?'1.'+APK_VERSION:'(web)'}</p>`;
@@ -639,7 +649,7 @@ const AJV={
  },
  copia(){
   let h='';
-  h+=`<section class="card"><p class="small mute" style="margin:0">Los datos viven solo en este celular. Guardá una copia en un archivo (en Drive, por WhatsApp, donde quieras) y abrila en otro celu para pasar todo.</p><div class="btns"><button class="btn" data-a="bkexp">Guardar copia</button><label class="btn ghost" for="bkfile" style="display:inline-flex;align-items:center">Abrir copia</label><input type="file" id="bkfile" accept=".json,application/json,text/plain" style="display:none"></div><div class="btns" style="margin-top:6px"><button class="btn ghost sm" data-a="bkcopy">Copiar como texto</button><button class="btn ghost sm" data-a="bkpaste">Pegar texto</button></div></section>`;
+  h+=`<section class="card"><p class="small mute" style="margin:0">Los datos viven solo en este celular. Guardá una copia en un archivo (en Drive, por WhatsApp, donde quieras) y abrila en otro celu para pasar todo.</p><p class="small${copiaDue()?'"':' mute"'} style="margin:8px 0 0">${copiaDue()?'<i class="due" aria-hidden="true"></i>':''}${copiaTxt()}.${copiaDue()?' Es buen momento para guardar una.':''}</p><div class="btns"><button class="btn" data-a="bkexp">Guardar copia</button><label class="btn ghost" for="bkfile" style="display:inline-flex;align-items:center">Abrir copia</label><input type="file" id="bkfile" accept=".json,application/json,text/plain" style="display:none"></div><div class="btns" style="margin-top:6px"><button class="btn ghost sm" data-a="bkcopy">Copiar como texto</button><button class="btn ghost sm" data-a="bkpaste">Pegar texto</button></div></section>`;
   return h;
  },
  cero(){
@@ -836,7 +846,7 @@ function bkApply(d){
   try{localStorage.setItem(KEY+'-antes-de-recuperar',JSON.stringify(S))}catch(e){}
   S=d;if(!S.cfg.cap){S.cfg.cap={...DEFAULT_CAP};delete S.cfg.budget;delete S.cfg.deepMin}
   for(const t of S.tasks)if(!t.size)t.size=sizeFromMin(t.min||10);
-  save();
+  S.copia=today();save();
 }
 async function bkExport(){
   const txt=bkText(),name='casa-en-orden-'+today()+'.json';
@@ -844,16 +854,17 @@ async function bkExport(){
     if(F&&Sh){const r=await F.writeFile({path:name,data:txt,directory:'CACHE',encoding:'utf8'});
       try{await Sh.share({title:'Copia de Casa en Orden',text:'Copia de Casa en Orden del '+shortDate(today()),files:[r.uri],dialogTitle:'Guardar la copia en…'})}
       catch(e){if(/cancel/i.test(String(e&&e.message||e)))return;throw e}
-      toast('Listo. Guardala en Drive, en Archivos o mandátela por WhatsApp.');return}
+      toast('Listo. Guardala en Drive, en Archivos o mandátela por WhatsApp.');copiaHecha();return}
     backupSheet('copy');toast('Para guardar archivos instalá la actualización. Mientras, copiá el texto.');return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
-  toast('Listo, se descargó '+name+'.');
+  copiaHecha();toast('Listo, se descargó '+name+'.');
 }
 function backupSheet(mode){
   const txt=bkText();
   sheet(mode==='copy'?'Copiar datos':'Pegar datos',mode==='copy'?`<p class="small mute" style="margin:0 0 8px">Ya lo copié. Si no, seleccioná todo el texto.</p><textarea readonly id="bk">${esc(txt)}</textarea>`:`<p class="small mute" style="margin:0 0 8px">Pegá el texto que guardaste. Reemplaza todo lo que hay ahora.</p><textarea id="bk"></textarea><div class="btns"><button class="btn" data-ok>Recuperar</button></div>`,(e,el)=>{
     if(!e.target.closest('[data-ok]'))return;
     const d=bkParse(el.querySelector('#bk').value);if(!d){toast('Ese texto no parece una copia válida.');return}bkApply(d);el.remove();render();toast('Datos recuperados.')});
+  if(mode==='copy')copiaHecha();
   if(mode==='copy'&&navigator.clipboard)navigator.clipboard.writeText(txt).catch(()=>{});
 }
 function resetSheet(){
