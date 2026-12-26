@@ -64,6 +64,7 @@ button.tx::after{content:"";position:absolute;right:6px;top:50%;width:8px;height
 .hd{padding:20px 2px 2px}
 .hd h2{font-size:26px}.hd .row{align-items:baseline}
 .hd p{margin:6px 0 0}
+.cambiar{min-height:36px;border:0;background:none;padding:0 6px;color:var(--g);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .meter{height:10px;border-radius:999px;background:var(--line);overflow:hidden;margin:12px 0 0}
 .meter i{display:block;height:100%;background:var(--g);border-radius:999px;transition:width .3s}
 .room{padding:12px 18px 6px;margin:10px 0}
@@ -486,7 +487,7 @@ function vHoy(){
   const visitTxt=S.visit&&S.visit[t0]?`<div class="row note" style="background:var(--ys)"><span class="grow small"><b>Vienen visitas:</b> hoy solo lo que se ve. Lo demás queda para otro día.</span><button class="btn ghost sm" data-a="visitoff">Plan normal</button></div>`:'';
   const reopen=Object.keys(S.reopen||{}).filter(id=>ROOM[id]&&!roomOff(id));
   const left=pend.length+reopen.length+(deepPending?1:0),total=left+done.length;
-  h+=`<section class="hd"><div class="row"><h2 class="grow">Lo de hoy</h2><span class="small mute">${left?left+(left===1?' pendiente':' pendientes'):total?'Todo listo':''}</span></div>${total?`<div class="meter" role="progressbar" aria-label="Avance de hoy" aria-valuenow="${done.length}" aria-valuemax="${total}"><i style="width:${done.length/total*100}%"></i></div>`:''}<p class="small mute">${TYPE_HELP[ty]}</p></section>${visitTxt}`;
+  h+=`<section class="hd"><div class="row"><h2 class="grow">Lo de hoy</h2><span class="small mute">${left?left+(left===1?' pendiente':' pendientes'):total?'Todo listo':''}</span></div>${total?`<div class="meter" role="progressbar" aria-label="Avance de hoy" aria-valuenow="${done.length}" aria-valuemax="${total}"><i style="width:${done.length/total*100}%"></i></div>`:''}<p class="small mute">${TYPE_HELP[ty]} <button class="cambiar" data-a="dtype" data-d="${t0}">Cambiar</button></p></section>${visitTxt}`;
   // Una tarjeta por ambiente, en el orden del plan; los que ya están completos van al final.
   const groups=new Map(),grp=id=>{if(!groups.has(id))groups.set(id,'');return id},add=(id,x)=>groups.set(grp(id),groups.get(id)+x);
   const big=(a,id,name,sub,lbl)=>`<div class="task"><button class="chk" aria-pressed="false" aria-label="Marcar hecha la ${lbl} de ${esc(roomName(id))}" data-a="${a}" data-id="${id}">${CHECK}</button><div class="tx"><b>${name}</b><span>${sub}</span></div></div>`;
@@ -519,15 +520,15 @@ function vMapa(){
   return `<section class="card"><h2>Tu casa hoy</h2><p class="small mute" style="margin:0 0 8px">Tocá un ambiente para ver sus tareas, marcar algo hecho o ponerlo fuera de servicio.</p>${s}<div class="legend"><span><i style="background:var(--ok)"></i>Nada para hoy</span><span><i style="background:var(--meh)"></i>Le toca hoy</span><span><i style="background:var(--bad)"></i>Hace rato</span><span><i style="background:var(--mov)"></i>En obra</span><span><i style="background:var(--off)"></i>Fuera de servicio</span></div></section>`;
 }
 function vSemana(){
-  const t0=today(),ps=planDays(t0,7);let h='<section class="hd"><h2>Próximos 7 días</h2><p class="small mute">Se acomoda solo si algo queda sin hacer o si alguien te ayuda. Tocá un día para verlo y una tarea para pasarla a otro día.</p></section>';
+  const t0=today(),ps=planDays(t0,7);let h='<section class="hd"><h2>Próximos 7 días</h2><p class="small mute">Se acomoda solo si algo queda sin hacer o si alguien te ayuda. Tocá un día para verlo y una tarea para pasarla a otro día. Si te cambian la oficina, tocá el lápiz de ese día.</p></section>';
   for(const p of ps){
     const hoy=p.d===t0,items=p.items.filter(x=>!x.done),done=p.items.filter(x=>x.done),dt=parse(p.d),wk=monday(p.d);
     const deepDone=hoy&&S.deep[wk]===t0?deepFor(t0):null;
     const n=items.length+(p.deep?1:0),nd=done.length+(deepDone?1:0),open=dayOpen.has(p.d)?dayOpen.get(p.d):hoy;
     const cuenta=n?n+(hoy?(n===1?' pendiente':' pendientes'):(n===1?' tarea':' tareas')):nd?'Todo listo':p.type==='afuera'?'Afuera':'Libre';
-    const txt=hoy?`Hoy<small>${cuenta}${n&&nd?` · ${nd} ${nd===1?'hecha':'hechas'}`:''}</small>`:cuenta;
+    const txt=hoy?`Hoy<small>${cuenta}${n&&nd?` · ${nd} ${nd===1?'hecha':'hechas'}`:''}</small>`:cuenta+(S.days[p.d]&&n?'<small>Cambiado a mano</small>':'');
     const date=`<span class="date">${DOWS[dt.getDay()]}<b>${dt.getDate()}</b></span>`;
-    h+=`<section class="card day ${hoy?'hoy':''}"><div class="rh"><h3>${n+nd?`<button class="dh" data-a="dayfold" data-d="${p.d}" aria-expanded="${open}">${date}<span class="dt">${txt}</span></button>`:`<span class="dh">${date}<span class="dt">${txt}</span></span>`}</h3><button class="dtype ${p.type}" data-a="dtype" data-d="${p.d}" aria-label="Cambiar tipo de día: ${TYPES[p.type]}">${TYPES[p.type]}</button></div>`;
+    h+=`<section class="card day ${hoy?'hoy':''}"><div class="rh"><h3>${n+nd?`<button class="dh" data-a="dayfold" data-d="${p.d}" aria-expanded="${open}">${date}<span class="dt">${txt}</span></button>`:`<span class="dh">${date}<span class="dt">${txt}</span></span>`}</h3><button class="dtype ${p.type}" data-a="dtype" data-d="${p.d}" aria-label="Cambiar tipo de día: ${TYPES[p.type]}">${TYPES[p.type]} ✎</button></div>`;
     const deepLi=(id,c)=>`<li${c}><b>${c?'<s>Limpieza profunda</s>':'Limpieza profunda'}<small>${esc(roomName(id))}${c?' · hecha':''}</small></b></li>`;
     if(n+nd)h+=`<ul ${open?'':'hidden'}>${p.deep?deepLi(p.deep.room,''):''}${items.map(x=>`<li><button class="lnk" data-a="topt" data-id="${x.t.id}" data-d="${p.d}">${esc(x.t.name)}<small>${esc(roomName(effRoom(x.t)))}</small></button></li>`).join('')}${deepDone?deepLi(deepDone.room,' class="ok"'):''}${done.map(x=>`<li class="ok"><b><s>${esc(x.t.name)}</s><small>${esc(roomName(effRoom(x.t)))} · hecha</small></b></li>`).join('')}</ul>`;
     h+='</section>';
@@ -598,7 +599,7 @@ const AJV={
  },
  oficina(){
   const c=S.cfg;let h='';
-  h+=`<section class="card"><p class="small mute" style="margin:0">Tu rotación de tres semanas, como en tu calendario. Esta semana es la <b>${'ABC'[weekIdx(today())]}</b>.</p>`;
+  h+=`<section class="card"><p class="small mute" style="margin:0">Los días que deberías ir, según tu rotación de tres semanas. Si te cambian un día puntual, cambialo en Semana y esto queda igual. Esta semana es la <b>${'ABC'[weekIdx(today())]}</b>.</p>`;
   c.rot.weeks.forEach((w,i)=>{h+=`<label class="f">Semana ${'ABC'[i]}</label><div class="wk five">${[1,2,3,4,5].map(d=>`<button data-a="rot" data-w="${i}" data-d="${d}" aria-pressed="${w.includes(d)}">${DOWS[d]}</button>`).join('')}</div>`});
   h+=`<label class="f" for="anc">Un lunes de una semana A</label><input type="date" id="anc" data-a="anchor" value="${c.rot.anchor}"></section>`;
   return h;
@@ -725,10 +726,12 @@ function daySheet(d){
   sheet(title,h,(e,el)=>{if(e.type!=='click')return;const g=e.target.closest('[data-go]');if(g){el.remove();daySheet(g.dataset.go);return}
     if(e.target.closest('[data-k=type]')){el.remove();dtypeSheet(d)}});
 }
+// Cambia un solo día; la rotación de oficina queda igual.
 function dtypeSheet(d){
+  const cuando=d===today()?'hoy':d===addDays(today(),1)?'mañana':'el '+shortDate(d);
   const body=()=>{const cur=dayType(d),auto=autoType(d);
-    return `<div class="seg">${Object.entries(TYPES).map(([k,v])=>`<button data-k="${k}" aria-pressed="${cur===k}">${v}</button>`).join('')}</div><p class="small mute" style="margin:10px 0 0">${TYPE_HELP[cur]} ${S.days[d]?`Lo cambiaste a mano; según la rotación sería "${TYPES[auto]}".`:'Sale de tu rotación de oficina.'}</p>`+(S.days[d]?'<div class="btns"><button class="btn ghost sm" data-k="auto">Volver a la rotación</button></div>':'')};
-  sheet(longDate(d)[0].toUpperCase()+longDate(d).slice(1),body(),(e,el)=>{const b=e.target.closest('[data-k]');if(!b)return;
+    return `<p class="small mute" style="margin:0 0 4px">Tu calendario dice <b>${TYPES[auto].toLowerCase()}</b>. Si te lo cambian, elegí acá: vale solo para este día.</p><div class="seg">${Object.entries(TYPES).map(([k,v])=>`<button data-k="${k}" aria-pressed="${cur===k}">${v}</button>`).join('')}</div><p class="small" style="margin:12px 0 0">${S.days[d]&&cur!==auto?'<b>Cambiado a mano.</b> ':''}${d===today()?TYPE_HELP[cur]:''}</p><div class="btns"><button class="btn" data-close>Listo</button>${S.days[d]?'<button class="btn ghost" data-k="auto">Volver al calendario</button>':''}</div>`};
+  sheet(`¿Dónde ${d<today()?'estuviste':'estás'} ${cuando}?`,body(),(e,el)=>{if(e.type!=='click')return;const b=e.target.closest('[data-k]');if(!b)return;
     if(b.dataset.k==='auto'||b.dataset.k===autoType(d))delete S.days[d];else S.days[d]=b.dataset.k;save();el.querySelector('.sb').innerHTML=body()});
 }
 // hoy: además de crearla, la suma a la lista de hoy (desde el botón de Hoy).
