@@ -1051,7 +1051,7 @@ async function liveUpdate(n,st){
   if(typeof html!=='string'||!html.includes('const APK_VERSION='+n+';')||!html.includes('</html>'))throw new Error('archivo incompleto');
   const uri=(await F.getUri({path:dir,directory:'DATA'})).uri;
   st('Listo, reiniciando…');
-  await P.WebView.setServerBasePath({path:decodeURIComponent(uri.replace(/^file:\/\//,''))});
+  await P.WebView.setServerBasePath({path:decodeURIComponent(uri.replace(/^file:\/\//,'')).replace(/\/+$/,'')});
   await P.WebView.persistServerBasePath();
 }
 async function apkUpdate(st){
@@ -1066,9 +1066,12 @@ async function apkUpdate(st){
 async function updHousekeeping(){
   const P=CP();if(!isNative()||!P.WebView||!P.Filesystem)return;
   try{
-    const cur=(await P.WebView.getServerBasePath()).path||'';
+    // Android puede devolver la carpeta con una barra al final. Si no se la reconoce, no hay que
+    // borrar nada: sería borrar la versión que está en uso y volver a la del APK.
+    const cur=((await P.WebView.getServerBasePath()).path||'').replace(/\/+$/,'');
     const live=cur.startsWith('/')&&/\/web\/\d+$/.test(cur);
     if(live)await P.WebView.persistServerBasePath();
+    if(!live&&cur!=='public')return;
     const keep=live?cur.split('/').pop():null;
     const ls=await P.Filesystem.readdir({path:'web',directory:'DATA'}).catch(()=>null);
     for(const f of (ls&&ls.files)||[]){const nm=typeof f==='string'?f:f.name;if(nm!==keep)await P.Filesystem.rmdir({path:'web/'+nm,directory:'DATA',recursive:true}).catch(()=>{})}
