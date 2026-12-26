@@ -7,12 +7,13 @@ La app es una página HTML (`www/index.html`) empaquetada como APK de Android co
 ## Qué hace
 
 - **Hoy**: las tareas del día, armadas según cuánto podés hacer ese día (oficina, en casa, finde o afuera). No se muestran tiempos: cada tarea es chica, mediana o grande, y las que hace rato no se hacen avisan que pueden llevar más. Lo que no hiciste pasa solo al día siguiente (o se reparte, si ese día no podés).
-- **＋ Agregar tarea**: sumás una tarea a la lista de hoy, o anotás algo que hiciste (vos o quien te ayuda) aunque no te tocara, y el plan se recalcula.
+- **Tocar el nombre de una tarea** muestra qué hacer con ella: ya la hice, la hizo otra persona, pasarla a mañana y más.
+- **＋ Agregar tarea**: creás una tarea nueva, sumás una tarea a la lista de hoy, o anotás algo que hiciste (vos o quien te ayuda) aunque no te tocara, y el plan se recalcula.
 - **Hoy no puedo**: con un toque, lo de hoy se reparte en los próximos días. También sirve para marcar varios días afuera (vacaciones).
 - **Vienen visitas**: arma una lista corta con lo que más se nota (living, baño social, cocina y la entrada) para hoy o mañana, y deja el resto para otro día.
 - **Aviso diario**: una notificación a la hora que elijas con lo que toca ese día; si ya terminaste, no avisa. Se activa en Ajustes (Android pide permiso para notificaciones).
 - **Días anteriores**: tocando un día de la racha se ve qué se hizo y qué quedó sin hacer.
-- **Mapa**: el plano del departamento pintado según hace cuánto que no se atiende cada ambiente (verde, amarillo, rojo). Tocando un ambiente podés ponerlo **fuera de servicio** y deja de generar tareas.
+- **Mapa**: el plano del departamento pintado igual que Hoy: amarillo si el ambiente tiene algo para hoy, rojo si hace rato que no se atiende y verde si no hay nada para hoy. Tocando un ambiente podés ponerlo **fuera de servicio** y deja de generar tareas.
 - **Semana**: los próximos 7 días (cada día se achica o agranda al tocarlo, y lo ya hecho hoy queda tachado) y la **limpieza profunda** de la semana, que rota de ambiente.
 - **Milo**: peinarlo y cepillarle los dientes 3 veces por semana, lavar su cama, juguetes y comedero, y un interruptor de **época de muda**. Los paseos se muestran pero no restan tiempo.
 - **Racha suave**: cuenta los días que hiciste algo, con un día libre por semana y sin contar los días afuera.
