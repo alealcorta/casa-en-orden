@@ -177,6 +177,7 @@ input[type=checkbox]:checked::after{content:"";display:block;width:6px;height:11
 .switch input[type=checkbox]{order:2;width:52px!important;height:32px!important;border-radius:999px;padding:3px}
 .switch input[type=checkbox]::after,.switch input[type=checkbox]:checked::after{content:"";display:block;width:22px;height:22px;margin:0;border:0;border-radius:50%;background:var(--edge);transform:none;transition:transform .15s}
 .switch input[type=checkbox]:checked::after{background:var(--ong);transform:translateX(20px)}
+.switch input[type=radio]{flex:none;width:22px;height:22px;margin:0;accent-color:var(--g)}
 .switch>div:not(.btns):not(.row){flex:1}
 select{appearance:none;padding-right:34px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%237fa39a' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 12px center!important;background-size:12px!important}
 .switch b{display:block}.switch span{font-size:13px;color:var(--mute)}
@@ -291,6 +292,11 @@ let S;
 // Al arrancar repartimos las tareas a lo largo de su ciclo
 // para que no caigan todas el mismo día.
 function spread(tasks,t0){const last={};tasks.forEach((t,i)=>{const g=dueGap(t.freq);last[t.id]=addDays(t0,-((i*37+11)%g)-1)});return last}
+/* Cómo se reparten las tareas (S.cfg.rep.m):
+   'dos'    sectores completos hasta el día "hasta" (para ponerse al día) y después mezcladas,
+   'sector' siempre sectores completos,
+   'mix'    siempre mezcladas: lo más atrasado primero, sea de donde sea. */
+const REP_DIAS=14;
 function blank(){
   const t0=today();
   const tasks=DEFAULT_TASKS.map((t,i)=>({id:'t'+i,on:true,...t}));
@@ -301,8 +307,12 @@ function blank(){
       // A = martes y viernes, B = miércoles, C = lunes y jueves.
       // La semana del lunes 4/1/2027 es una A (la del 21/12/2026 es una B).
       rot:{anchor:'2027-01-04',weeks:[[2,5],[3],[1,4]]},
-      deepDay:6,helper:'Rodri',muda:false}};
+      deepDay:6,helper:'Rodri',muda:false,rep:{m:'dos',desde:t0,hasta:addDays(t0,REP_DIAS)}}};
 }
+// Datos de antes de que existiera el reparto por sectores: arrancan las dos semanas.
+function repIni(){if(!S.cfg.rep)setRep('dos')}
+// Si hoy ya hiciste algo, arranca mañana, así la lista de hoy no cambia por la mitad.
+function setRep(m){const desde=addDays(today(),m!=='mix'&&S.log.some(e=>e.d===today())?1:0);S.cfg.rep={m,desde,hasta:addDays(desde,REP_DIAS)}}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v)return s}catch(e){}return null}
 var tAv=null;
 function save(){localStorage.setItem(KEY,JSON.stringify(S));clearTimeout(tAv);tAv=setTimeout(()=>planAvisos(),800)}
@@ -310,6 +320,7 @@ S=load()||blank();
 // Versiones anteriores guardaban minutos: pasamos a tamaños y carga por día.
 if(!S.cfg.cap){S.cfg.cap={...DEFAULT_CAP};delete S.cfg.budget;delete S.cfg.deepMin}
 for(const t of S.tasks)if(!t.size)t.size=sizeFromMin(t.min||10);
+repIni();
 save();
 
 /* ---------- reglas ---------- */
@@ -337,12 +348,14 @@ function deepFor(d){const list=deepRooms();if(!list.length)return null;const wk=
 const doneOn=d=>S.log.filter(e=>e.d===d);
 /* Lo que queda sin hacer: S.plan guarda, por día, lo que faltaba la última vez que
    se miró ese día: {t:{id de tarea: su "última vez" en ese momento}, w: lo mismo, con
-   lo que en un día de oficina quedó esperando al próximo día en casa, deep:ambiente}.
+   lo que en un día de oficina quedó esperando al próximo día en casa, deep:ambiente,
+   s:1 si ese día iba por sectores, sig: el sector que quedó empezado}.
    Con eso el día siguiente arranca por lo pendiente y los días anteriores muestran
    lo que no se hizo. Si la "última vez" cambió, es que ya se hizo o se salteó. */
-function leftFrom(d){
-  const k=Object.keys(S.plan||{}).filter(x=>x<d).sort().pop();if(!k)return[];
-  return Object.entries({...S.plan[k].w,...S.plan[k].t}).filter(([id,l])=>(S.last[id]||'')===l).map(([id])=>id);
+const planAntes=d=>{const k=Object.keys(S.plan||{}).filter(x=>x<d).sort().pop();return k?S.plan[k]:null};
+function leftFrom(d,last=S.last){
+  const p=planAntes(d);if(!p)return[];
+  return Object.entries({...p.w,...p.t}).filter(([id,l])=>(last[id]||'')===l).map(([id])=>id);
 }
 // La "última vez" de cada tarea tal como estaba al terminar el día d.
 function lastAt(d){const last={...S.last};for(const e of [...S.log].reverse())if(e.d>d&&last[e.t]===e.d)last[e.t]=e.prev;return last}
@@ -350,7 +363,7 @@ function snap(d){
   const last=lastAt(d),p=planDays(d,1,last)[0],t={};
   for(const x of p.items)if(!x.done)t[x.t.id]=last[x.t.id]||'';
   const w=Object.fromEntries(p.wait.map(t=>[t.id,last[t.id]||'']));
-  return {t,...(p.wait.length?{w}:{}),...(p.deep?{deep:p.deep.room}:{})};
+  return {t,...(p.wait.length?{w}:{}),...(p.deep?{deep:p.deep.room}:{}),...(p.sec?{s:1}:{}),...(p.sig?{sig:p.sig}:{})};
 }
 function savePlan(){
   const t0=today(),old=JSON.stringify(S.plan),ayer=addDays(t0,-1);S.plan={...S.plan};
@@ -364,8 +377,64 @@ function savePlan(){
 }
 // Lo que no puede esperar: si le toca, entra siempre, aunque el día ya esté lleno.
 const fijo=t=>t.room==='milo'||/\bbasura\b/i.test(t.name);
+const porSector=d=>{const r=S.cfg.rep;return r.m!=='mix'&&d>=r.desde&&(r.m==='sector'||d<r.hasta)};
+/* Un día por sectores completos: pocos ambientes, cada uno con todo lo que tiene pendiente
+   (y lo que nunca se anotó como hecho). Todo se calcula como estaba al empezar el día, así la
+   lista no cambia a medida que marcás. Si un ambiente no entra entero, sigue el próximo día.
+   En oficina van solo tareas chicas, del ambiente empezado o del que sigue: lo pesado queda para casa. */
+function planSector({d,b,first,cur,items,have,last}){
+  const ini={...last},wait=[],of=dayType(d)==='oficina';let used=0,sig='';
+  for(const e of doneOn(d).reverse())if(ini[e.t]===d)ini[e.t]=e.prev;
+  const antes=first?planAntes(d):null;if(first)cur=antes&&antes.sig;
+  const left=new Set(first?leftFrom(d,ini):[]),traia=t=>left.has(t.id)&&(fijo(t)||antes.s);
+  const toca=t=>diff(ini[t.id]||'2000-01-01',d)>=dueGap(t.freq),nunca=t=>!!(S.seed&&S.seed[t.id]&&S.seed[t.id]===ini[t.id]);
+  const pin=new Set((S.pin&&S.pin[d])||[]),ts=active().filter(t=>!pin.has(t.id)&&!(S.snooze&&S.snooze[t.id]>d));
+  const orden=(a,c)=>ratio(c,ini[c.id],d)-ratio(a,ini[a.id],d)||sz(a)-sz(c),ya=new Set();
+  const pick=(t,carry)=>{ya.add(t.id);used+=sz(t);if(have.has(t.id))return;
+    items.push({t,late:ratio(t,ini[t.id],d)>=1.5,carry});have.add(t.id);last[t.id]=d};
+  for(const t of ts.filter(t=>fijo(t)&&(toca(t)||left.has(t.id))).sort(orden))pick(t,left.has(t.id));
+  for(const t of ts.filter(t=>!fijo(t)&&traia(t)).sort(orden)){if(of&&(sz(t)>1||used+sz(t)>b)&&!have.has(t.id)){wait.push(t);ya.add(t.id)}else pick(t,true)}
+  const dp=deepFor(d),st=dp&&S.deep[dp.week];let deep=null;
+  if(dp&&!st&&(d===today()?dp.date<=d:dp.date===d))deep=dp;
+  if(deep||st===d)used+=DEEP_SIZE;
+  const g=new Map();
+  for(const t of ts)if(!fijo(t)&&!ya.has(t.id)&&(toca(t)||nunca(t))){const id=effRoom(t);if(!g.has(id))g.set(id,[]);g.get(id).push(t)}
+  if(deep||st===d)g.delete(dp.room); // la limpieza profunda ya cuenta como todas sus tareas
+  const L=[...g].map(([id,l])=>({id,l,n:l.reduce((a,t)=>a+sz(t),0),
+    // Primero el que quedó empezado; al último, el que tiene limpieza profunda en estos días.
+    p:id===cur?99:dp&&!st&&dp.room===id&&dp.date>d?-1:Math.max(...l.map(t=>nunca(t)?2:ratio(t,ini[t.id],d))),
+    f:Math.min(...S.tasks.filter(t=>t.on&&effRoom(t)===id&&!fijo(t)).map(t=>t.freq))})).sort((a,c)=>c.p-a.p||a.f-c.f);
+  // Un ambiente se termina en dos días como mucho: se empieza solo si lo que queda entra mañana.
+  const man=addDays(d,1),ofm=dayType(man)==='oficina',dm=deepFor(man),grande=(a,c)=>sz(c)-sz(a);
+  const lugarMan=()=>{if(S.visit&&S.visit[man])return 0;
+    return budget(man)-(dm&&dm.date===man&&!S.deep[dm.week]?DEEP_SIZE:0)-
+      active().filter(t=>fijo(t)&&(ya.has(t.id)?1:diff(ini[t.id]||'2000-01-01',man))>=dueGap(t.freq)).reduce((a,t)=>a+sz(t),0)};
+  const partir=x=>{
+    for(const l of ofm?[[...x.l].sort(grande)]:[x.l,[...x.l].sort(grande)]){
+      let u=used;const h=l.filter(t=>(!of||sz(t)===1)&&u+sz(t)<=b&&(u+=sz(t))),q=l.filter(t=>!h.includes(t));
+      if(h.length&&q.reduce((a,t)=>a+sz(t),0)<=lugarMan()&&(!ofm||q.every(t=>sz(t)===1)))return h}
+    return null};
+  let nuevos=0;const trae=wait.length||ts.some(t=>!fijo(t)&&traia(t));
+  for(const x of L){
+    const corto=!of||x.l.every(t=>sz(t)===1);
+    // El que quedó empezado se termina hoy, aunque el día quede un poco más cargado.
+    if(x.id===cur){const tope=of?b:b+2;
+      if(corto&&used+x.n<=tope)x.l.forEach(t=>pick(t));
+      else{for(const t of x.l)if((!of||sz(t)===1)&&used+sz(t)<=b)pick(t);sig=x.id;break}
+      continue}
+    if(wait.length)break;
+    if(corto&&used+x.n<=b){x.l.forEach(t=>pick(t));nuevos++;continue}
+    if(nuevos||b-used<(of?1:2)){
+      // Mientras quede algo de días anteriores no se rellena con otros, así el que sigue no se posterga.
+      if(trae&&!of)break;continue}
+    const h=partir(x);if(h){h.forEach(t=>pick(t));sig=x.id;break}
+  }
+  // En oficina, si sobra lugar, cosas cortas sueltas de ambientes que ya están al día.
+  if(of&&!wait.length)for(const x of L)if(x.id!==sig&&!x.l.some(nunca))for(const t of x.l)if(!ya.has(t.id)&&sz(t)===1&&used<b)pick(t);
+  return{used,deep,wait,sig};
+}
 function planDays(from,n,last0=S.last){
-  const last={...last0},out=[],t0=today();
+  const last={...last0},out=[],t0=today();let sig=(planAntes(from)||{}).sig||'';
   for(let i=0;i<n;i++){
     const d=addDays(from,i),b=budget(d),items=[];let used=0;
     if(d<=t0){for(const e of doneOn(d)){const t=S.tasks.find(x=>x.id===e.t);if(t){items.push({t,done:true,who:e.who});if(e.who!=='ayuda')used+=sz(t)}}}
@@ -373,6 +442,10 @@ function planDays(from,n,last0=S.last){
     // Tareas que sumaste a mano a este día: van primero, les toque o no, y se suman
     // a lo que ya tenías (no le sacan lugar al resto).
     for(const id of (S.pin&&S.pin[d])||[]){const t=active().find(x=>x.id===id);if(t&&!have.has(id)){items.push({t,pinned:true});have.add(id);last[id]=d}}
+    if(porSector(d)){
+      const p=b>0&&!(S.visit&&S.visit[d])?planSector({d,b,first:i===0,cur:sig,items,have,last}):{used,deep:null,wait:[],sig};
+      sig=p.sig;out.push({d,type:dayType(d),b,items,sec:true,...p});continue;
+    }
     const visita=S.visit&&S.visit[d],libre=t=>!have.has(t.id)&&!(S.snooze&&S.snooze[t.id]>d);
     const toca=t=>diff(last[t.id]||'2000-01-01',d)>=dueGap(t.freq),wait=[];
     const orden=(a,c)=>ratio(c,last[c.id],d)-ratio(a,last[a.id],d)||sz(a)-sz(c);
@@ -516,7 +589,7 @@ function vHoy(){
   if(deepPending)add(deepAny.room,big('deep',deepAny.room,'Limpieza profunda','Cuenta como todas sus tareas','limpieza profunda'));
   for(const x of pend)add(effRoom(x.t),taskRow(x.t,{late:x.late,pinned:x.pinned,carry:x.carry}));
   for(const x of done)add(effRoom(x.t),taskRow(x.t,{done:true,who:x.who}));
-  for(const [id,rows] of groups)h+=`<section class="card room"><div class="rh">${roomIc(id)}<h3>${esc(roomName(id))}</h3></div>${rows}</section>`;
+  for(const [id,rows] of groups)h+=`<section class="card room"><div class="rh">${roomIc(id)}<h3 class="grow">${esc(roomName(id))}</h3>${p.sig===id?'<span class="small mute">sigue mañana</span>':''}</div>${rows}</section>`;
   if(!total)h+=`<p class="card empty" style="padding:24px 18px">${ty==='afuera'?'Hoy no estás: la casa te espera tranquila.':'Nada pendiente para hoy. ¡Disfrutá!'}</p>`;
   if(!pend.length&&done.length&&!deepPending&&!reopen.length&&ty!=='afuera'){
     const inPlan=new Set(p.items.map(x=>x.t.id));
@@ -571,6 +644,7 @@ function vMilo(){
 const AJ={
  tareas:['Tareas','light-dark(#1f6fa3,#7fc8f5)','<path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>'],
  dia:['Cuánto hacer por día','light-dark(#187a68,#5fdcbf)','<path d="M5 20v-6M12 20V9M19 20V4"/>'],
+ reparto:['Cómo repartir las tareas','light-dark(#6a4fb0,#c3b0ff)','<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><path d="M14 16.500l2 2 4-4"/>'],
  oficina:['Días de oficina','light-dark(#a85a10,#ffb870)','<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>'],
  profunda:['Limpieza profunda','light-dark(#6a4fb0,#c3b0ff)','<path d="M12 3s6.500 6.800 6.500 11.200a6.500 6.500 0 0 1-13 0C5.500 9.800 12 3 12 3z"/><path d="M9 14.500a3 3 0 0 0 3 3"/>'],
  ayuda:['Ayuda','light-dark(#b0486b,#ff9fbb)','<circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-3.500 2.500-6 6-6s6 2.500 6 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3 2.800 3 5.500"/>'],
@@ -584,10 +658,12 @@ const COPIA_CADA=14;
 const copiaDue=()=>diff(S.copia||S.created||today(),today())>=COPIA_CADA;
 const copiaTxt=()=>S.copia?'La última copia fue el '+shortDate(S.copia):'Todavía no hay ninguna copia anotada';
 function copiaHecha(){S.copia=today();save();render()}
+const repOn=()=>S.cfg.rep.m==='dos'&&today()<S.cfg.rep.hasta;
 function ajInfo(k){
   const c=S.cfg,av=AV();
   if(k==='tareas'){const n=S.tasks.filter(t=>t.on).length,off=S.tasks.length-n;return n+(n===1?' activa':' activas')+(off?` · ${off} ${off===1?'pausada':'pausadas'}`:'')}
   if(k==='dia')return ['oficina','casa','finde'].map((x,i)=>(i?TYPES[x].toLowerCase():TYPES[x])+': '+capLabel(c.cap[x]).toLowerCase()).join(' · ');
+  if(k==='reparto')return c.rep.m==='sector'?'Siempre sectores completos':repOn()?'Sectores completos hasta el '+shortDate(addDays(c.rep.hasta,-1)):'Mezcladas, según lo que toca';
   if(k==='oficina')return'Esta semana es la '+'ABC'[weekIdx(today())];
   if(k==='profunda')return'Una vez por semana, el '+DOWL[c.deepDay];
   if(k==='ayuda')return c.helper;
@@ -599,7 +675,7 @@ function vAjustes(){
   if(AJ[ajSub])return`<section class="hd"><button class="back" data-a="ajback">Ajustes</button><h2>${AJ[ajSub][0]}</h2></section>`+AJV[ajSub]();
   const fila=k=>`<button class="ajrow" data-a="ajgo" data-k="${k}"><span class="ic" style="--c:${AJ[k][1]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AJ[k][2]}</svg></span><span class="grow"><b>${AJ[k][0]}${k==='copia'&&copiaDue()?'<i class="due" aria-hidden="true"></i>':''}</b><small>${esc(ajInfo(k))}</small></span></button>`;
   const grupo=ks=>`<section class="card aj">${ks.map(fila).join('')}</section>`;
-  let h='<section class="hd"><h2>Ajustes</h2></section>'+grupo(['tareas','dia','oficina','profunda','ayuda'])+grupo(['aviso','copia','cero']);
+  let h='<section class="hd"><h2>Ajustes</h2></section>'+grupo(['tareas','dia','reparto','oficina','profunda','ayuda'])+grupo(['aviso','copia','cero']);
   h+=`<p class="small mute" style="text-align:center">Casa en Orden ${APK_VERSION?'1.'+APK_VERSION:'(web)'}</p>`;
   return h;
 }
@@ -623,6 +699,11 @@ const AJV={
   for(const k of ['oficina','casa','finde'])h+=`<div class="row" style="margin-top:8px"><span class="grow">${TYPES[k]}</span><select style="width:150px" data-a="cap" data-k="${k}">${CAPS.map(([v,l])=>`<option value="${v}" ${v===c.cap[k]?'selected':''}>${l}</option>`).join('')}</select></div>`;
   h+=`<p class="small" style="margin:12px 0 0">${load<=avail?'Con esto te alcanza para tener todo al día.':load<=avail*1.1?'Queda justo: si un día no llegás, algo se corre al siguiente. Lo que te ayuden lo alivia.':'Va a quedar algo atrasado: subí un poco lo de cada día, espaciá tareas o apagá las que no hagan falta.'}</p></section>`;
   return h;
+ },
+ reparto(){
+  const m=S.cfg.rep.m,en=repOn(),man=m!=='mix'&&S.cfg.rep.desde>today()?' Arranca mañana, porque hoy ya hiciste algo.':'';
+  const op=(k,t,x)=>`<label class="switch"><input type="radio" name="rep" data-a="rep" value="${k}" ${k===m&&(k!=='dos'||en)||k==='mix'&&m==='dos'&&!en?'checked':''}><div><b>${t}</b><span>${x}</span></div></label>`;
+  return `<section class="card">${op('dos','Ponerme al día',en?'Sectores completos hasta el '+shortDate(addDays(S.cfg.rep.hasta,-1))+'. Después, mezcladas.'+man:'Dos semanas de sectores completos. Después, mezcladas.')}${op('sector','Sectores completos','Pocos sectores por día, cada uno con todo lo que tiene pendiente.'+(m==='sector'?man:''))}${op('mix','Mezcladas','Lo más atrasado primero, aunque sea de distintos sectores.')}<p class="small mute" style="margin:10px 0 0">Si un sector no entra entero en un día, lo terminás al día siguiente. Los días de oficina van solo cosas cortas y lo pesado queda para casa. La basura y lo de Milo aparecen siempre que les toca.</p></section>`;
  },
  oficina(){
   const c=S.cfg;let h='';
@@ -846,7 +927,7 @@ function bkApply(d){
   try{localStorage.setItem(KEY+'-antes-de-recuperar',JSON.stringify(S))}catch(e){}
   S=d;if(!S.cfg.cap){S.cfg.cap={...DEFAULT_CAP};delete S.cfg.budget;delete S.cfg.deepMin}
   for(const t of S.tasks)if(!t.size)t.size=sizeFromMin(t.min||10);
-  S.copia=today();save();
+  repIni();S.copia=today();save();
 }
 async function bkExport(){
   const txt=bkText(),name='casa-en-orden-'+today()+'.json';
@@ -988,7 +1069,8 @@ document.addEventListener('change',e=>{
   if(e.target.id==='bkfile'){const f=e.target.files&&e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const d=bkParse(rd.result);if(!d){toast('Ese archivo no parece una copia de Casa en Orden.');return}
     if(!confirm('¿Reemplazar todo lo de este celu por la copia?'))return;bkApply(d);render();toast('Datos recuperados.')};rd.readAsText(f);e.target.value='';return}
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,t=S.tasks.find(x=>x.id===id);
-  if(a==='cap'){S.cfg.cap[b.dataset.k]=+b.value||0}
+  if(a==='rep')setRep(b.value)
+  else if(a==='cap'){S.cfg.cap[b.dataset.k]=+b.value||0}
   else if(a==='anchor'&&b.value){S.cfg.rot.anchor=monday(b.value)}
   else if(a==='helper'){S.cfg.helper=b.value.trim()||'Ayuda';save();return} // sin redibujar, así no se pierde el toque en Volver
   else if(a==='muda'){S.cfg.muda=b.checked;if(b.checked){const m=S.tasks.find(x=>x.muda);if(m)S.last[m.id]=addDays(today(),-2)}}
